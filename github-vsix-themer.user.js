@@ -460,7 +460,7 @@
         header,form,nav,li,.bar,footer{display:flex;gap:10px;align-items:center}
         header,form,nav,.bar,footer{flex-wrap:wrap}
         [hidden]{display:none !important}
-        header b{flex:1 1 140px;min-width:0;font-size:20px}
+        header .vsix-title{flex:1 1 140px;min-width:0;font-size:20px}
         form,.bar{margin-top:14px}
         input{flex:1;min-width:0}
         input,button{font:inherit;color:inherit;background:var(--bgColor-muted,#eee);border:1px solid var(--borderColor-default,#888);border-radius:6px;padding:7px 14px}
@@ -484,11 +484,11 @@
         small svg{vertical-align:-2px}
         footer{margin-top:14px}
         footer label{flex:1 1 220px;display:flex;gap:8px;align-items:center;min-width:0}
-        .actions{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+        .vsix-actions{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
         footer input{flex:none}
         .info{cursor:help;color:var(--fgColor-muted,#666)}
         ul{list-style:none;padding:0;margin:10px 0 0;flex:1;min-height:0;overflow:auto;overscroll-behavior:contain}
-        li{padding:2px 6px;min-height:44px;border-bottom:1px solid var(--borderColor-default,#888);flex-wrap:wrap}
+        li{padding:2px 6px;min-height:44px;border-bottom:1px solid var(--borderColor-default,#888)}
         li:nth-child(even){background:color-mix(in srgb,currentColor 6%,transparent)}
         li:hover{background:color-mix(in srgb,currentColor 12%,transparent)}
         li.active{box-shadow:inset 3px 0 var(--bgColor-accent-emphasis,#0969da)}
@@ -497,7 +497,7 @@
         .remove:hover{color:var(--fgColor-danger,#d1242f)}
         .link{color:var(--fgColor-muted,#666);font-size:18px}
         .link:hover{color:var(--fgColor-accent,#0969da)}
-        li span{flex:1 1 120px;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+        li .vsix-name{flex:1 1 120px;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
         i{width:18px;font-style:normal}
         .logo{width:24px;height:24px;flex:0 0 24px;border-radius:4px;object-fit:contain}
         i.logo{display:block;background:color-mix(in srgb,currentColor 10%,transparent)}
@@ -508,20 +508,24 @@
         @media (max-width: 560px){
           main{padding:14px}
           header{position:relative;justify-content:center}
-          header b{flex-basis:100%;text-align:center;padding:0 40px;box-sizing:border-box}
+          header .vsix-title{flex-basis:100%;text-align:center;padding:0 40px;box-sizing:border-box}
           header [data-close]{position:absolute;right:0;top:0}
           header nav[data-modes]{flex-basis:100%;justify-content:center}
           footer label{flex-basis:100%}
+          li{flex-wrap:wrap}
+          li > .vsix-name{flex-basis:calc(100% - 44px)}
+          .vsix-install,.vsix-update,.vsix-reinstall{margin-left:auto}
+          .vsix-update + .vsix-reinstall{margin-left:0}
         }
       </style>
       <dialog aria-label="VSIX themes"><main>
-        <header><b>VSIX themes${version ? ` <small class="version"><em>v${version}</em></small>` : ''}</b><nav data-modes></nav><button class="plain" data-close aria-label="Close">✕</button></header>
+        <header><b class="vsix-title">VSIX themes${version ? ` <small class="version"><em>v${version}</em></small>` : ''}</b><nav data-modes></nav><button class="plain" data-close aria-label="Close">✕</button></header>
         <div class="bar"><nav data-tabs></nav><input type="search" aria-label="Search installed" placeholder="Search installed"></div>
         <nav data-views></nav>
         <ul></ul>
         <div class="bar" data-find hidden><button type="button" data-check hidden>Check for updates</button><a data-browse target="_blank" rel="noopener">Browse on … ↗</a></div>
         <form hidden><input type="url" required aria-label="Theme link" placeholder="Paste an extension page or .vsix link"><button>Install</button></form>
-        <footer><label><input type="checkbox" data-full>Theme whole page<span class="info" title="Also themes diffs, buttons, menus and status colors. Turn it off if parts of GitHub look wrong." aria-label="Also themes diffs, buttons, menus and status colors. Turn it off if parts of GitHub look wrong." role="img" tabindex="0">ⓘ</span></label><span class="actions"><button type="button" data-registry>Registry</button><button type="button" data-export>Export</button><button type="button" data-restore>Restore</button></span><input type="file" accept=".json" hidden></footer>
+        <footer><label><input type="checkbox" data-full>Theme whole page<span class="info" title="Also themes diffs, buttons, menus and status colors. Turn it off if parts of GitHub look wrong." aria-label="Also themes diffs, buttons, menus and status colors. Turn it off if parts of GitHub look wrong." role="img" tabindex="0">ⓘ</span></label><span class="vsix-actions"><button type="button" data-registry>Registry</button><button type="button" data-export>Export</button><button type="button" data-restore>Restore</button></span><input type="file" accept=".json" hidden></footer>
       </main><div class="toast" role="alert" hidden><p></p><button type="button" class="plain" aria-label="Dismiss">✕</button></div></dialog>`;
     const $ = selector => root.querySelector(selector);
     const dialog = $('dialog');
@@ -556,7 +560,7 @@
         },
       },
         element('i', { textContent: active ? '✓' : '' }),
-        element('span', { textContent: item.label }),
+        element('span', { className: 'vsix-name', textContent: item.label }),
         ...(item.type === 'color' ? [swatches(item)] : item.type === 'icon' ? [iconSamples(item)].filter(Boolean) : []));
       return element('li', {
         className: active ? 'active' : '',
@@ -674,7 +678,7 @@
     };
 
     const entry = (label, downloads, author, title, page, icon, timestamp) => {
-      const action = element('button', { type: 'button', textContent: 'Install' });
+      const action = element('button', { type: 'button', className: 'vsix-install', textContent: 'Install' });
       action.dataset.progress = action.dataset.lock = owner(page);
       action.onclick = () => run(action, () => install(page));
       const count = element('small', { title: `${downloads.toLocaleString()} downloads by ${author}${timestamp ? `\nUpdated ${fullDate(timestamp)}` : ''}` });
@@ -682,7 +686,7 @@
       count.append(new Intl.NumberFormat('en', { notation: 'compact' }).format(downloads).toLowerCase());
       return element('li', {},
         iconImg(icon),
-        element('span', { textContent: label, title }),
+        element('span', { className: 'vsix-name', textContent: label, title }),
         count,
         openLink(page, label),
         action);
@@ -753,14 +757,14 @@
       detail.dataset.progress = owner(link);
       return element('li', {},
         iconImg(icon),
-        element('span', { textContent: label, title: items.map(i => i.label).join('\n') }),
+        element('span', { className: 'vsix-name', textContent: label, title: items.map(i => i.label).join('\n') }),
         element('small', {}, ...chips(items.map(i => i.type === 'icon' ? 'Icons' : i.variant === 'light' ? 'Light' : 'Dark'))),
         detail,
         openLink(page, label),
         ...(latest && version && latest !== version
-          ? [control({ textContent: `Update to ${latest}` }, () => install(page, false))]
+          ? [control({ className: 'vsix-update', textContent: `Update to ${latest}` }, () => install(page, false))]
           : []),
-        control({ textContent: '↻', className: 'remove', title: 'Reinstall', ariaLabel: `Reinstall ${label}` }, () => install(link, false)),
+        control({ textContent: '↻', className: 'remove vsix-reinstall', title: 'Reinstall', ariaLabel: `Reinstall ${label}` }, () => install(link, false)),
         uninstall);
     };
 
