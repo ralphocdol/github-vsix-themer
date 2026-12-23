@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         GitHub VSIX Themer
 // @namespace    https://github.com/ralphocdol/github-vsix-themer
-// @version      1.1.0
+// @version      1.1.1
 // @description  Apply VS Code color themes and file icons from Open VSX or .vsix files to GitHub.
 // @author       Ralph
 // @license      GPL-3.0-or-later
@@ -762,7 +762,7 @@
         apply();
         render();
       });
-      choices($('[data-tabs]'), [['themes', 'Themes'], ['find', host]], finding ? 'find' : 'themes', value => {
+      choices($('[data-tabs]'), [['themes', 'Themes'], ['find', 'Store']], finding ? 'find' : 'themes', value => {
         tab = value === 'find' ? 'find' : lastSlot;
         search.value = '';
         clearTimeout(timer);
