@@ -367,6 +367,29 @@
     }));
   }
 
+  function iconSamples(item) {
+    const data = GM_getValue(`data:${item.id}`);
+    if (!data?.images) return null;
+    const set = data.dark || data;
+    const picks = [set.file, set.folder, set.folderExpanded];
+    for (const map of ['fileExtensions', 'fileNames', 'languageIds']) {
+      for (const key of ['md', 'license', 'json', 'html', 'css', 'py', 'go']) {
+        if (set[map]?.[key]) picks.push(set[map][key]);
+      }
+    }
+    const seen = new Set();
+    const srcs = [];
+    for (const id of picks) {
+      const src = id && data.images[id];
+      if (!src || seen.has(src)) continue;
+      seen.add(src);
+      srcs.push(src);
+      if (srcs.length === 6) break;
+    }
+    if (!srcs.length) return null;
+    return element('b', { className: 'samples', title: 'Preview icons' }, ...srcs.map(src => element('img', { src, alt: '', loading: 'lazy' })));
+  }
+
   const trashIcon = '<svg viewBox="0 0 16 16" width="18" height="18" fill="currentColor" aria-hidden="true"><path d="M11 1.75V3h2.25a.75.75 0 0 1 0 1.5H2.75a.75.75 0 0 1 0-1.5H5V1.75C5 .784 5.784 0 6.75 0h2.5C10.216 0 11 .784 11 1.75ZM4.496 6.675l.66 6.6a.25.25 0 0 0 .249.225h5.19a.25.25 0 0 0 .249-.225l.66-6.6a.75.75 0 0 1 1.492.149l-.66 6.6A1.748 1.748 0 0 1 10.595 15h-5.19a1.75 1.75 0 0 1-1.741-1.575l-.66-6.6a.75.75 0 1 1 1.492-.15ZM6.5 1.75V3h3V1.75a.25.25 0 0 0-.25-.25h-2.5a.25.25 0 0 0-.25.25Z"/></svg>';
 
   function exportBackup() {
@@ -425,6 +448,8 @@
         nav[data-views]{margin-top:14px}
         .swatches{display:flex;gap:4px}
         .swatches em{width:14px;height:14px;border-radius:50%;border:1px solid var(--borderColor-default,#888)}
+        .samples{display:flex;gap:6px;align-items:center}
+        .samples img{width:16px;height:16px;object-fit:contain;flex:0 0 16px}
         li small{color:var(--fgColor-muted,#666);white-space:nowrap}
         small svg{vertical-align:-2px}
         footer{display:flex;gap:10px;align-items:center;margin-top:14px}
@@ -481,7 +506,7 @@
       },
         element('i', { textContent: active ? '✓' : '' }),
         element('span', { textContent: item.label }),
-        ...(item.type === 'color' ? [swatches(item)] : []));
+        ...(item.type === 'color' ? [swatches(item)] : item.type === 'icon' ? [iconSamples(item)].filter(Boolean) : []));
       return element('li', { className: active ? 'active' : '' }, toggle);
     };
 
