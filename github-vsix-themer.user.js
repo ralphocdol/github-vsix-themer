@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         GitHub VSIX Themer
 // @namespace    https://github.com/ralphocdol/github-vsix-themer
-// @version      1.2.1
+// @version      1.2.2
 // @description  Apply VS Code color themes and file icons from Open VSX or .vsix files to GitHub.
 // @author       Ralph
 // @license      GPL-3.0-or-later
@@ -458,6 +458,7 @@
         dialog::backdrop{background:#0006}
         main{display:flex;flex-direction:column;box-sizing:border-box;height:min(720px,85vh);padding:20px}
         header,form,nav,li,.bar{display:flex;gap:10px;align-items:center}
+        [hidden]{display:none !important}
         header b{flex:1;font-size:20px}
         form,.bar{margin-top:14px}
         input{flex:1;min-width:0}
@@ -467,8 +468,8 @@
         nav button{display:inline-flex;gap:8px;align-items:center}
         .count{font:inherit;font-size:12px;line-height:1;min-width:1.2em;padding:5px 7px;border-radius:999px;background:color-mix(in srgb,currentColor 14%,transparent);color:inherit;text-align:center}
         .plain{background:none;border:0}
-        a{color:inherit;background:var(--bgColor-muted,#eee);border:1px solid var(--borderColor-default,#888);border-radius:6px;padding:7px 14px;text-decoration:none;white-space:nowrap}
-        a{align-self:flex-start;margin-top:10px}
+        a{color:inherit;background:var(--bgColor-muted,#eee);border:1px solid var(--borderColor-default,#888);border-radius:6px;padding:7px 14px;text-decoration:none;white-space:nowrap;font:inherit}
+        main > a{align-self:flex-start;margin-top:10px}
         a[hidden]{display:none}
         form[hidden]{display:none}
         small em{font-style:normal;border:1px solid var(--borderColor-default,#888);border-radius:999px;padding:1px 8px;margin-left:4px}
@@ -506,10 +507,10 @@
       <dialog aria-label="VSIX themes"><main>
         <header><b>VSIX themes${version ? ` <small class="version"><em>v${version}</em></small>` : ''}</b><nav data-modes></nav><button class="plain" data-close aria-label="Close">✕</button></header>
         <div class="bar"><nav data-tabs></nav><input type="search" aria-label="Search installed" placeholder="Search installed"></div>
-        <nav data-views hidden></nav>
+        <nav data-views></nav>
         <ul></ul>
+        <div class="bar" data-find hidden><button type="button" data-check hidden>Check for updates</button><a data-browse target="_blank" rel="noopener">Browse on … ↗</a></div>
         <form hidden><input type="url" required aria-label="Theme link" placeholder="Paste an extension page or .vsix link"><button>Install</button></form>
-        <a data-browse target="_blank" rel="noopener" hidden></a>
         <footer><label><input type="checkbox" data-full>Theme whole page<span class="info" title="Also themes diffs, buttons, menus and status colors. Turn it off if parts of GitHub look wrong." aria-label="Also themes diffs, buttons, menus and status colors. Turn it off if parts of GitHub look wrong." role="img" tabindex="0">ⓘ</span></label><button type="button" data-registry>Registry</button><button type="button" data-export>Export</button><button type="button" data-restore>Restore</button><input type="file" accept=".json" hidden></footer>
       </main><div class="toast" role="alert" hidden><p></p><button type="button" class="plain" aria-label="Dismiss">✕</button></div></dialog>`;
     const $ = selector => root.querySelector(selector);
@@ -677,12 +678,24 @@
         action);
     };
 
-    const checkUpdate = (key, page) => {
-      if (newest.has(key)) return newest.get(key);
-      newest.set(key, null);
+    const CHECK_TTL = 24 * 60 * 60 * 1000;
+    const checkUpdate = (key, page, force) => {
+      const store = GM_getValue('checks', {});
+      const hit = store[key];
+      if (!force) {
+        if (newest.has(key)) return newest.get(key) === 'pending' ? null : newest.get(key);
+        if (hit && (Date.now() - hit.at) < CHECK_TTL) {
+          newest.set(key, hit.version || null);
+          return newest.get(key);
+        }
+      }
+      if (newest.get(key) === 'pending') return null;
+      newest.set(key, 'pending');
       request(page.replace('/extension/', '/api/'), 'json')
         .then(async info => {
-          newest.set(key, info.version);
+          const version = info.version || null;
+          newest.set(key, version);
+          GM_setValue('checks', { ...GM_getValue('checks', {}), [key]: { at: Date.now(), version } });
           let icon = info.files?.icon;
           if (icon) {
             try { icon = dataUri(new Uint8Array(await request(icon, 'arraybuffer')), icon); } catch {}
@@ -698,7 +711,11 @@
           if (changed) GM_setValue('items', items);
           render();
         })
-        .catch(() => status('Could not check some themes for updates'));
+        .catch(() => {
+          newest.delete(key);
+          GM_setValue('checks', { ...GM_getValue('checks', {}), [key]: { at: Date.now(), version: hit?.version || null } });
+          status('Could not check some themes for updates');
+        });
       return null;
     };
 
@@ -769,8 +786,10 @@
       browse.href = `${registry()}/search?category=Themes`;
       browse.textContent = `Browse on ${host} ↗`;
       search.placeholder = tab === 'find' ? `Search ${host}` : 'Search installed';
-      $('form').hidden = browse.hidden = tab !== 'find';
       const finding = tab === 'find';
+      $('[data-find]').hidden = !finding;
+      $('form').hidden = !finding;
+      $('[data-check]').hidden = !(finding && view === 'installed');
       const count = kind => GM_getValue('items', []).filter(i => (i.type === 'icon' ? 'icon' : i.variant) === kind).length;
       const views = finding
         ? [['installed', 'Installed', grouped().size], ['available', 'Browse']]
@@ -846,12 +865,24 @@
         total = 0;
         note = '';
         newest.clear();
+        GM_setValue('checks', {});
         render();
         if (tab === 'find') find();
         status(`Registry set to ${url.origin}`, true);
       } catch {
         status('Enter a valid http(s) registry URL');
       }
+    };
+    $('[data-check]').onclick = () => {
+      const store = GM_getValue('checks', {});
+      for (const items of grouped().values()) {
+        const source = items[0].source;
+        if (source) delete store[owner(source)];
+      }
+      newest.clear();
+      GM_setValue('checks', store);
+      render();
+      status('Checking for updates…', true);
     };
     $('[data-export]').onclick = exportBackup;
     $('[data-restore]').onclick = () => picker.click();
