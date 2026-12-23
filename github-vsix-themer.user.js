@@ -213,7 +213,7 @@
     const buffer = await request(meta.download, 'arraybuffer', e => {
       if (e.lengthComputable) progress(`Installing… ${Math.round(e.loaded / e.total * 100)}%`);
     });
-    progress('Applying…');
+    if (activate) progress('Applying…');
     await new Promise(resolve => setTimeout(resolve, 50));
     const zip = fflate.unzipSync(new Uint8Array(buffer));
     const pkg = readJson(zip, 'extension/package.json');
@@ -231,6 +231,7 @@
     const errors = [];
     let added = 0;
     const applied = new Set();
+    const installed = [];
     const entries = [
       ...(pkg.contributes?.themes || []).map(t => ({
         ...t, type: 'color', variant: ['vs', 'hc-light'].includes(t.uiTheme) ? 'light' : 'dark',
@@ -252,8 +253,9 @@
         else items[index] = { ...items[index], ...item };
         added++;
         owned.delete(id);
-        if (activate && !applied.has(slot(item))) {
-          GM_setValue(slot(item), id);
+        if (!applied.has(slot(item))) {
+          if (activate) GM_setValue(slot(item), id);
+          else installed.push(item);
           applied.add(slot(item));
         }
       } catch (e) {
@@ -264,6 +266,7 @@
     if (!errors.length && entries.length) removeItems(items.filter(i => owned.has(i.id)));
     if (!entries.length) throw new Error('This extension has no color or icon themes');
     status([`Installed ${added}`, ...errors].join('\n'), !errors.length);
+    return installed;
   }
 
   const languages = {
@@ -598,7 +601,10 @@
       };
       try {
         progress('Installing…');
-        await importVsix(link, activate, progress);
+        const installed = await importVsix(link, activate, progress);
+        if (activate !== false && installed.length && confirm(`Apply installed theme${installed.length > 1 ? 's' : ''} now?`)) {
+          for (const item of installed) GM_setValue(slot(item), item.id);
+        }
         apply();
       } finally {
         busy.delete(key);
