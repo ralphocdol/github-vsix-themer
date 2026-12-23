@@ -882,7 +882,7 @@
     const svg = entry.querySelector('svg');
     if (svg) {
       svg.setAttribute('viewBox', '0 0 16 16');
-      svg.innerHTML = '<path d="M8 1a7 7 0 1 0 0 14c1 0 1.5-.6 1.5-1.4 0-1-.8-1.1-.8-1.9 0-.6.5-1 1.2-1H12a3 3 0 0 0 3-3C15 4 11.9 1 8 1ZM4 9a1 1 0 1 1 0-2 1 1 0 0 1 0 2Zm2-3.5a1 1 0 1 1 0-2 1 1 0 0 1 0 2Zm4 0a1 1 0 1 1 0-2 1 1 0 0 1 0 2Z"/>';
+      svg.innerHTML = '<path d="M8 1a7 7 0 1 0 0 14c1 0 1.5-.6 1.5-1.4 0-1-.8-1.1-.8-1.9 0-.6.5-1 1.2-1H12a3 3 0 0 0 3-3C15 4 11.9 1 8 1ZM4 9a1 1 0 1 1 0-2 1 1 0 0 1 0 2Zm2-3.5a1 1 0 1 1 0-2 1 1 0 0 1 0 2Zm4 0a1 1 0 1 1 0-2 1 1 0 0 1 0 2Z" fill="none" stroke="currentColor" stroke-width="1.5"/>';
     }
     const target = entry.querySelector('a, button') || entry;
     target.tabIndex = 0;
@@ -895,7 +895,10 @@
     };
     target.addEventListener('click', activate);
     target.addEventListener('keydown', event => { if (event.key === 'Enter') activate(event); });
-    item.before(entry);
+    const list = item.parentElement;
+    const appearance = [...list.children].find(node => /\bAppearance\b/i.test(node.textContent || ''));
+    if (appearance) appearance.after(entry);
+    else list.append(entry);
   }
 
   GM_registerMenuCommand('Themes…', openPanel);
