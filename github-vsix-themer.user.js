@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         GitHub VSIX Themer
 // @namespace    https://github.com/ralphocdol/github-vsix-themer
-// @version      1.1.1
+// @version      1.2.0
 // @description  Apply VS Code color themes and file icons from Open VSX or .vsix files to GitHub.
 // @author       Ralph
 // @license      GPL-3.0-or-later
@@ -23,8 +23,10 @@
   document.documentElement.append(style);
   let icons = null;
   let mode = GM_getValue('mode', 'auto');
+  let preview = null;
   const system = matchMedia('(prefers-color-scheme: dark)');
   const effective = () => mode === 'auto' ? (system.matches ? 'dark' : 'light') : mode;
+  const activeEff = () => preview?.eff || effective();
   const slot = item => item.type === 'icon' ? 'icon' : `color-${item.variant}`;
   let status = () => {};
 
@@ -284,7 +286,7 @@
   };
 
   function iconFor(name, isFolder, open) {
-    const set = icons[effective()];
+    const set = icons[activeEff()];
     const key = name.split('/').pop().toLowerCase();
     if (isFolder) {
       const id = (open && set.folderNamesExpanded[key]) || set.folderNames[key]
@@ -330,7 +332,7 @@
 
   function enforce() {
     const root = document.documentElement;
-    const current = effective();
+    const current = activeEff();
     const wanted = { 'data-color-mode': current, 'data-light-theme': 'light', 'data-dark-theme': 'dark' };
     for (const [key, value] of Object.entries(wanted)) {
       if (root.getAttribute(key) !== value) root.setAttribute(key, value);
@@ -341,11 +343,12 @@
   }
 
   function apply() {
-    const color = GM_getValue(`color-${effective()}`);
-    const icon = GM_getValue('icon');
+    const eff = activeEff();
+    const color = preview?.color !== undefined ? preview.color : GM_getValue(`color-${eff}`);
+    const icon = preview?.icon !== undefined ? preview.icon : GM_getValue('icon');
     const stored = (color && GM_getValue(`data:${color}`)) || '';
     const css = typeof stored === 'string' ? stored : stored.base + (GM_getValue('full', true) ? stored.extra : '');
-    style.textContent = `:root{color-scheme:${effective()}}${css}`;
+    style.textContent = `:root{color-scheme:${eff}}${css}`;
     const data = icon && GM_getValue(`data:${icon}`);
     icons = data ? (data.dark ? data : { images: data.images, dark: data, light: data }) : null;
     enforce();
@@ -511,6 +514,14 @@
     const list = $('ul');
     const search = $('input[type="search"]');
     let tab = GM_getValue('items', []).length ? effective() : 'find';
+    let hoverTimer;
+    const endPreview = (restore) => {
+      clearTimeout(hoverTimer);
+      if (!preview) return;
+      preview = null;
+      if (restore) apply();
+    };
+    list.addEventListener('mouseleave', () => endPreview(true));
 
     const choices = (nav, options, current, pick) => nav.replaceChildren(...options.map(([value, text, count]) =>
       element('button', { type: 'button', ariaPressed: String(value === current), onclick: () => pick(value) },
@@ -522,6 +533,8 @@
       const toggle = element('button', {
         type: 'button', className: 'pick', title: item.label, ariaPressed: String(active),
         onclick: () => {
+          clearTimeout(hoverTimer);
+          preview = null;
           if (active) GM_deleteValue(slot(item));
           else GM_setValue(slot(item), item.id);
           apply();
@@ -531,7 +544,19 @@
         element('i', { textContent: active ? '✓' : '' }),
         element('span', { textContent: item.label }),
         ...(item.type === 'color' ? [swatches(item)] : item.type === 'icon' ? [iconSamples(item)].filter(Boolean) : []));
-      return element('li', { className: active ? 'active' : '' }, toggle);
+      return element('li', {
+        className: active ? 'active' : '',
+        onmouseenter: () => {
+          clearTimeout(hoverTimer);
+          hoverTimer = setTimeout(() => {
+            preview = item.type === 'icon'
+              ? { eff: effective(), icon: item.id }
+              : { eff: item.variant, color: item.id };
+            apply();
+          }, 500);
+        },
+        onmouseleave: () => endPreview(true),
+      }, toggle);
     };
 
     let results = [];
@@ -844,6 +869,7 @@
     const page = document.documentElement.style;
     const { overflow, scrollbarGutter } = page;
     dialog.onclose = () => {
+      endPreview(true);
       page.overflow = overflow;
       page.scrollbarGutter = scrollbarGutter;
       host.remove();

@@ -24,7 +24,7 @@ It reads themes from VSIX packages, so you can use themes from [Open VSX](https:
 ## Install
 
 1. Install a userscript manager such as [Violentmonkey](https://violentmonkey.github.io/) or Tampermonkey.
-2. Install `github-vsix-themer.user.js` from Greasy Fork or from this repository.
+2. [Install](https://greasyfork.org/en/scripts/612553-github-vsix-themer) from Greasy Fork or the `github-vsix-themer.user.js` on [Github](https://github.com/ralphocdol/github-vsix-themer).
 
 ## Usage
 
