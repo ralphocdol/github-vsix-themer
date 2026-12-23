@@ -34,12 +34,12 @@
     });
   });
 
-  async function vsixUrl(input) {
+  async function vsixInfo(input) {
     const url = new URL(input.trim());
     const m = url.hostname === 'open-vsx.org' && url.pathname.match(/^\/extension\/([^/]+)\/([^/]+)(?:\/([^/]+))?/);
-    if (!m) return url.href;
+    if (!m) return { download: url.href };
     const info = await request(`https://open-vsx.org/api/${m.slice(1).filter(Boolean).join('/')}`, 'json');
-    return info.files.download;
+    return { download: info.files.download, icon: info.files?.icon };
   }
 
   const parseJsonc = text => JSON.parse(text
@@ -200,7 +200,8 @@
     const source = new URL(input.trim()).href;
     const owned = new Set(ownedBy(source).map(i => i.id));
     status('');
-    const buffer = await request(await vsixUrl(source), 'arraybuffer', e => {
+    const meta = await vsixInfo(source);
+    const buffer = await request(meta.download, 'arraybuffer', e => {
       if (e.lengthComputable) progress(`Installing… ${Math.round(e.loaded / e.total * 100)}%`);
     });
     progress('Applying…');
@@ -212,6 +213,11 @@
       const value = nls[String(s).replace(/^%|%$/g, '')] ?? s;
       return value?.message ?? value;
     };
+    const iconPath = pkg.icon && resolvePath('extension/', pkg.icon);
+    let icon = iconPath && zip[iconPath] ? dataUri(zip[iconPath], iconPath) : undefined;
+    if (!icon && meta.icon) {
+      try { icon = dataUri(new Uint8Array(await request(meta.icon, 'arraybuffer')), meta.icon); } catch {}
+    }
     const items = GM_getValue('items', []);
     const errors = [];
     let added = 0;
@@ -229,11 +235,11 @@
         const id = `${pkg.publisher}.${pkg.name}:${entry.type}:${label}`;
         if (!owned.has(id) && items.some(i => i.id === id)) throw new Error('Already installed from another link. Remove it first.');
         const data = entry.type === 'color' ? themeCss(readTheme(zip, path)) : readIcons(zip, path);
-        const item = { id, label, type: entry.type, variant: entry.variant, source, extension: name(pkg.displayName) || pkg.name, version: pkg.version };
+        const item = { id, label, type: entry.type, variant: entry.variant, source, extension: name(pkg.displayName) || pkg.name, version: pkg.version, icon };
         GM_setValue(`data:${id}`, data);
         const index = items.findIndex(i => i.id === id);
         if (index < 0) items.push(item);
-        else items[index] = item;
+        else items[index] = { ...items[index], ...item };
         added++;
         owned.delete(id);
         if (activate && !applied.has(slot(item))) {
@@ -433,8 +439,12 @@
         .pick,.pick[aria-pressed="true"]{flex:1;min-width:0;display:flex;gap:10px;align-items:center;text-align:left;background:none;border:0;color:inherit}
         .remove{display:flex;background:none;border:0;padding:8px}
         .remove:hover{color:var(--fgColor-danger,#d1242f)}
+        .link{color:var(--fgColor-muted,#666);text-decoration:none;flex:0 0 auto;background:none;border:0;padding:0;margin:0;border-radius:0;align-self:auto}
+        .link:hover{color:var(--fgColor-accent,#0969da)}
         li span{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
         i{width:18px;font-style:normal}
+        .logo{width:24px;height:24px;flex:0 0 24px;border-radius:4px;object-fit:contain}
+        i.logo{display:block;background:color-mix(in srgb,currentColor 12%,transparent);border:1px solid color-mix(in srgb,currentColor 12%,transparent);box-sizing:border-box}
         .toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:1;display:flex;gap:12px;align-items:flex-start;width:max-content;max-width:min(520px,calc(100vw - 32px));box-sizing:border-box;padding:12px 16px;border-radius:8px;border:1px solid var(--borderColor-default,#888);border-left:4px solid var(--fgColor-success,#2da44e);background:var(--overlay-bgColor,#fff);box-shadow:0 8px 24px #0006}
         .toast.error{border-left-color:var(--fgColor-danger,#d1242f)}
         .toast[hidden]{display:none}
@@ -577,7 +587,20 @@
       }
     };
 
-    const entry = (label, downloads, author, title, page) => {
+    const iconImg = src => {
+      if (!src) return element('i', { className: 'logo' });
+      const img = element('img', { className: 'logo', alt: '', loading: 'lazy' });
+      img.src = src;
+      img.onerror = () => img.replaceWith(element('i', { className: 'logo' }));
+      return img;
+    };
+
+    const openLink = (page, label) => element('a', {
+      className: 'link', href: page, target: '_blank', rel: 'noopener',
+      title: `Open ${label} on Open VSX`, ariaLabel: `Open ${label} on Open VSX`, textContent: '↗',
+    });
+
+    const entry = (label, downloads, author, title, page, icon) => {
       const action = element('button', { type: 'button', textContent: 'Install' });
       action.dataset.progress = action.dataset.lock = owner(page);
       action.onclick = () => run(action, () => install(page));
@@ -587,9 +610,11 @@
       count.innerHTML = '<svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 2v8M4.5 7 8 10.5 11.5 7M3 14h10"/></svg> ';
       count.append(new Intl.NumberFormat('en', { notation: 'compact' }).format(downloads).toLowerCase());
       const li = element('li', {},
+        iconImg(icon),
         element('span', { textContent: label, title }),
         tags,
         count,
+        openLink(page, label),
         action);
       li.dataset.page = page;
       if (!known.has(page)) watcher.observe(li);
@@ -600,8 +625,21 @@
       if (newest.has(key)) return newest.get(key);
       newest.set(key, null);
       request(page.replace('/extension/', '/api/'), 'json')
-        .then(info => {
+        .then(async info => {
           newest.set(key, info.version);
+          let icon = info.files?.icon;
+          if (icon) {
+            try { icon = dataUri(new Uint8Array(await request(icon, 'arraybuffer')), icon); } catch {}
+            const items = GM_getValue('items', []);
+            let changed = false;
+            for (const item of items) {
+              if (item.source && owner(item.source) === key && item.icon !== icon) {
+                item.icon = icon;
+                changed = true;
+              }
+            }
+            if (changed) GM_setValue('items', items);
+          }
           render();
         })
         .catch(() => status('Could not check some themes for updates'));
@@ -609,7 +647,7 @@
     };
 
     const installedEntry = ({ items, label }) => {
-      const { source, id, version } = items[0];
+      const { source, id, version, icon } = items[0];
       const [publisher, ...rest] = id.split(':')[0].split('.');
       const link = source || extensionPage({ namespace: publisher, name: rest.join('.') });
       const page = basePage(link);
@@ -631,9 +669,11 @@
       const detail = element('small', { textContent: version ? `v${version}` : '' });
       detail.dataset.progress = owner(link);
       return element('li', {},
+        iconImg(icon),
         element('span', { textContent: label, title: items.map(i => i.label).join('\n') }),
         element('small', {}, ...chips(items.map(i => i.type === 'icon' ? 'Icons' : i.variant === 'light' ? 'Light' : 'Dark'))),
         detail,
+        openLink(page, label),
         ...(latest && version && latest !== version
           ? [control({ textContent: `Update to ${latest}` }, () => install(page, false))]
           : []),
@@ -660,7 +700,7 @@
       const others = results
         .filter(e => !ownedBy(extensionPage(e)).length)
         .map(e => entry(e.displayName || e.name, e.downloadCount || 0, e.namespace,
-          e.description || e.name, extensionPage(e)));
+          e.description || e.name, extensionPage(e), e.files?.icon));
       const message = textContent => [element('li', { textContent })];
       if (view === 'installed') return installed.length ? installed : message(query ? 'No matches' : 'Nothing installed');
       return note ? message(note) : others;
