@@ -1,0 +1,850 @@
+// ==UserScript==
+// @name         GitHub VSIX Themer
+// @namespace    github-vsix-themer
+// @version      1.0.0
+// @match        https://github.com/*
+// @require      https://cdn.jsdelivr.net/npm/fflate@0.8.2/umd/index.js
+// @grant        GM_registerMenuCommand
+// @grant        GM_getValue
+// @grant        GM_setValue
+// @grant        GM_deleteValue
+// @grant        GM_xmlhttpRequest
+// @connect      open-vsx.org
+// @connect      *
+// @inject-into  content
+// ==/UserScript==
+
+(() => {
+  'use strict';
+
+  const style = document.createElement('style');
+  document.documentElement.append(style);
+  let icons = null;
+  let mode = GM_getValue('mode', 'auto');
+  const system = matchMedia('(prefers-color-scheme: dark)');
+  const effective = () => mode === 'auto' ? (system.matches ? 'dark' : 'light') : mode;
+  const slot = item => item.type === 'icon' ? 'icon' : `color-${item.variant}`;
+  let status = () => {};
+
+  const request = (url, responseType, onprogress) => new Promise((resolve, reject) => {
+    GM_xmlhttpRequest({
+      method: 'GET', url, responseType, onprogress,
+      onload: r => r.status < 300 ? resolve(r.response) : reject(new Error(`HTTP ${r.status} for ${url}`)),
+      onerror: () => reject(new Error(`Could not reach ${url}`)),
+    });
+  });
+
+  async function vsixUrl(input) {
+    const url = new URL(input.trim());
+    const m = url.hostname === 'open-vsx.org' && url.pathname.match(/^\/extension\/([^/]+)\/([^/]+)(?:\/([^/]+))?/);
+    if (!m) return url.href;
+    const info = await request(`https://open-vsx.org/api/${m.slice(1).filter(Boolean).join('/')}`, 'json');
+    return info.files.download;
+  }
+
+  const parseJsonc = text => JSON.parse(text
+    .replace(/^\uFEFF/, '')
+    .replace(/("(?:\\.|[^"\\])*")|\/\/[^\n]*|\/\*[\s\S]*?\*\//g, (_, s) => s || '')
+    .replace(/("(?:\\.|[^"\\])*")|,(?=\s*[}\]])/g, (_, s) => s || ''));
+
+  const resolvePath = (base, rel) => decodeURIComponent(new URL(rel, `https://x/${base}`).pathname.slice(1));
+
+  function readJson(zip, path) {
+    if (!zip[path]) throw new Error(`Missing ${path} in the VSIX`);
+    return parseJsonc(fflate.strFromU8(zip[path]));
+  }
+
+  function readTheme(zip, path, depth = 0) {
+    const theme = readJson(zip, path);
+    const parent = theme.include && depth < 5 ? readTheme(zip, resolvePath(path, theme.include), depth + 1) : {};
+    return {
+      colors: { ...parent.colors, ...theme.colors },
+      tokenColors: [...(parent.tokenColors || []), ...(Array.isArray(theme.tokenColors) ? theme.tokenColors : [])],
+    };
+  }
+
+  function themeCss({ colors, tokenColors }) {
+    const pick = (...keys) => keys.map(k => colors[k]).find(Boolean);
+    const token = (...targets) => {
+      for (const target of targets) {
+        let best, length = 0;
+        for (const rule of tokenColors) {
+          const color = rule.settings?.foreground;
+          if (!color || !rule.scope) continue;
+          for (const scope of [rule.scope].flat().flatMap(s => s.split(',')).map(s => s.trim())) {
+            if ((target === scope || target.startsWith(`${scope}.`)) && scope.length >= length) {
+              best = color;
+              length = scope.length;
+            }
+          }
+        }
+        if (best) return best;
+      }
+    };
+    const bg = pick('editor.background');
+    const muted = pick('sideBar.background', 'editorWidget.background') || bg;
+    const fg = pick('editor.foreground', 'foreground');
+    const dim = pick('descriptionForeground', 'editorLineNumber.foreground') || fg;
+    const accent = pick('textLink.foreground', 'focusBorder', 'button.background');
+    const border = pick('panel.border', 'sideBar.border', 'editorGroup.border', 'contrastBorder') || muted;
+    const vars = {
+      '--bgColor-default': bg,
+      '--bgColor-muted': muted,
+      '--bgColor-inset': pick('input.background') || muted,
+      '--overlay-bgColor': pick('menu.background', 'editorWidget.background') || muted,
+      '--fgColor-default': fg,
+      '--fgColor-muted': dim,
+      '--fgColor-accent': accent,
+      '--bgColor-accent-emphasis': pick('button.background') || accent,
+      '--borderColor-default': border,
+      '--borderColor-muted': border,
+      '--header-bgColor': pick('titleBar.activeBackground', 'activityBar.background') || muted,
+      '--headerBg': pick('titleBar.activeBackground', 'activityBar.background') || muted,
+      '--button-default-bgColor-rest': pick('button.secondaryBackground') || muted,
+      '--button-primary-bgColor-rest': pick('button.background'),
+      '--button-primary-fgColor-rest': pick('button.foreground'),
+      '--underlineNav-borderColor-active': pick('tab.activeBorderTop', 'tab.activeBorder') || accent,
+      '--color-prettylights-syntax-comment': token('comment'),
+      '--color-prettylights-syntax-constant': token('constant.numeric', 'constant'),
+      '--color-prettylights-syntax-entity': token('entity.name.function', 'entity.name'),
+      '--color-prettylights-syntax-entity-tag': token('entity.name.tag'),
+      '--color-prettylights-syntax-keyword': token('keyword.control', 'keyword', 'storage.type'),
+      '--color-prettylights-syntax-string': token('string.quoted', 'string'),
+      '--color-prettylights-syntax-variable': token('variable.other', 'variable'),
+      '--color-prettylights-syntax-storage-modifier-import': token('variable.other', 'variable') || fg,
+    };
+    const mix = (color, amount) => color && `color-mix(in srgb,${color} ${amount}%,transparent)`;
+    const green = pick('gitDecoration.addedResourceForeground', 'terminal.ansiGreen') || '#2da44e';
+    const red = pick('gitDecoration.deletedResourceForeground', 'errorForeground', 'terminal.ansiRed') || '#cf222e';
+    const yellow = pick('editorWarning.foreground', 'terminal.ansiYellow') || '#bf8700';
+    const hover = pick('list.hoverBackground') || mix(fg, 10);
+    const extra = {
+      '--fgColor-link': accent,
+      '--fgColor-onEmphasis': pick('button.foreground'),
+      '--fgColor-success': green,
+      '--fgColor-danger': red,
+      '--fgColor-attention': yellow,
+      '--bgColor-success-muted': mix(green, 15),
+      '--bgColor-danger-muted': mix(red, 15),
+      '--bgColor-attention-muted': mix(yellow, 15),
+      '--bgColor-accent-muted': mix(accent, 15),
+      '--bgColor-neutral-muted': mix(fg, 12),
+      '--borderColor-accent-emphasis': accent,
+      '--overlay-borderColor': border,
+      '--button-default-fgColor-rest': pick('button.secondaryForeground') || fg,
+      '--button-default-borderColor-rest': border,
+      '--button-default-bgColor-hover': hover,
+      '--button-primary-bgColor-hover': pick('button.hoverBackground', 'button.background'),
+      '--control-bgColor-rest': pick('input.background') || muted,
+      '--control-bgColor-hover': hover,
+      '--control-transparent-bgColor-hover': hover,
+      '--selection-bgColor': pick('editor.selectionBackground'),
+      '--diffBlob-additionLine-bgColor': pick('diffEditor.insertedLineBackground') || mix(green, 15),
+      '--diffBlob-additionNum-bgColor': mix(green, 25),
+      '--diffBlob-additionWord-bgColor': pick('diffEditor.insertedTextBackground') || mix(green, 35),
+      '--diffBlob-deletionLine-bgColor': pick('diffEditor.removedLineBackground') || mix(red, 15),
+      '--diffBlob-deletionNum-bgColor': mix(red, 25),
+      '--diffBlob-deletionWord-bgColor': pick('diffEditor.removedTextBackground') || mix(red, 35),
+      '--diffBlob-hunkLine-bgColor': mix(accent, 12),
+      '--diffBlob-hunkNum-bgColor-rest': mix(accent, 25),
+    };
+    const rule = set => `:root,[data-color-mode],[data-light-theme],[data-dark-theme]{${Object.entries(set).filter(([, v]) => v).map(([k, v]) => `${k}:${v}!important`).join(';')}}`;
+    return { base: rule(vars), extra: rule(extra), swatch: [bg, fg, accent] };
+  }
+
+  function dataUri(bytes, path) {
+    let binary = '';
+    for (let i = 0; i < bytes.length; i += 32768) binary += String.fromCharCode(...bytes.subarray(i, i + 32768));
+    const mime = path.endsWith('.svg') ? 'image/svg+xml' : 'image/png';
+    return `data:${mime};base64,${btoa(binary)}`;
+  }
+
+  function readIcons(zip, path) {
+    const theme = readJson(zip, path);
+    const images = {};
+    for (const [id, def] of Object.entries(theme.iconDefinitions || {})) {
+      if (!def.iconPath) continue;
+      const file = resolvePath(path, def.iconPath);
+      if (zip[file]) images[id] = dataUri(zip[file], file);
+    }
+    if (!Object.keys(images).length) throw new Error('Font-based icon themes are not supported');
+    const lower = o => Object.fromEntries(Object.entries(o || {}).map(([k, v]) => [k.toLowerCase(), v]));
+    const maps = ['fileNames', 'fileExtensions', 'folderNames', 'folderNamesExpanded'];
+    const variant = over => {
+      const result = { languageIds: { ...theme.languageIds, ...over.languageIds } };
+      for (const key of ['file', 'folder', 'folderExpanded']) result[key] = over[key] || theme[key];
+      for (const key of maps) result[key] = { ...lower(theme[key]), ...lower(over[key]) };
+      return result;
+    };
+    return { images, dark: variant({}), light: variant(theme.light || {}) };
+  }
+
+  const basePage = source => source.replace(/^(https:\/\/open-vsx\.org\/extension\/[^/?#]+\/[^/?#]+).*$/i, '$1');
+  const owner = source => basePage(source).toLowerCase();
+  const extensionPage = e => `https://open-vsx.org/extension/${e.namespace}/${e.name}`;
+  const ownedBy = source => GM_getValue('items', []).filter(i => i.source
+    ? owner(i.source) === owner(source)
+    : owner(source).startsWith('https://open-vsx.org/extension/')
+      && i.id.toLowerCase().startsWith(`${owner(source).split('/').slice(-2).join('.')}:`));
+
+  function removeItems(doomed) {
+    const ids = new Set(doomed.map(i => i.id));
+    for (const item of doomed) {
+      GM_deleteValue(`data:${item.id}`);
+      if (GM_getValue(slot(item)) === item.id) GM_deleteValue(slot(item));
+    }
+    GM_setValue('items', GM_getValue('items', []).filter(i => !ids.has(i.id)));
+  }
+
+  async function importVsix(input, activate = true, progress = () => {}) {
+    const source = new URL(input.trim()).href;
+    const owned = new Set(ownedBy(source).map(i => i.id));
+    status('');
+    const buffer = await request(await vsixUrl(source), 'arraybuffer', e => {
+      if (e.lengthComputable) progress(`Installing… ${Math.round(e.loaded / e.total * 100)}%`);
+    });
+    progress('Applying…');
+    await new Promise(resolve => setTimeout(resolve, 50));
+    const zip = fflate.unzipSync(new Uint8Array(buffer));
+    const pkg = readJson(zip, 'extension/package.json');
+    const nls = zip['extension/package.nls.json'] ? readJson(zip, 'extension/package.nls.json') : {};
+    const name = s => {
+      const value = nls[String(s).replace(/^%|%$/g, '')] ?? s;
+      return value?.message ?? value;
+    };
+    const items = GM_getValue('items', []);
+    const errors = [];
+    let added = 0;
+    const applied = new Set();
+    const entries = [
+      ...(pkg.contributes?.themes || []).map(t => ({
+        ...t, type: 'color', variant: ['vs', 'hc-light'].includes(t.uiTheme) ? 'light' : 'dark',
+      })),
+      ...(pkg.contributes?.iconThemes || []).map(t => ({ ...t, type: 'icon' })),
+    ];
+    for (const entry of entries) {
+      const label = name(entry.label || entry.id);
+      try {
+        const path = resolvePath('extension/', entry.path);
+        const id = `${pkg.publisher}.${pkg.name}:${entry.type}:${label}`;
+        if (!owned.has(id) && items.some(i => i.id === id)) throw new Error('Already installed from another link. Remove it first.');
+        const data = entry.type === 'color' ? themeCss(readTheme(zip, path)) : readIcons(zip, path);
+        const item = { id, label, type: entry.type, variant: entry.variant, source, extension: name(pkg.displayName) || pkg.name, version: pkg.version };
+        GM_setValue(`data:${id}`, data);
+        const index = items.findIndex(i => i.id === id);
+        if (index < 0) items.push(item);
+        else items[index] = item;
+        added++;
+        owned.delete(id);
+        if (activate && !applied.has(slot(item))) {
+          GM_setValue(slot(item), id);
+          applied.add(slot(item));
+        }
+      } catch (e) {
+        errors.push(`${label}: ${e.message}`);
+      }
+    }
+    GM_setValue('items', items);
+    if (!errors.length && entries.length) removeItems(items.filter(i => owned.has(i.id)));
+    if (!entries.length) throw new Error('This extension has no color or icon themes');
+    status([`Installed ${added}`, ...errors].join('\n'), !errors.length);
+  }
+
+  const languages = {
+    js: 'javascript', mjs: 'javascript', cjs: 'javascript', ts: 'typescript', jsx: 'javascriptreact',
+    tsx: 'typescriptreact', py: 'python', rs: 'rust', md: 'markdown', sh: 'shellscript', yml: 'yaml',
+    yaml: 'yaml', html: 'html', css: 'css', json: 'json', c: 'c', h: 'c', cpp: 'cpp', go: 'go',
+    java: 'java', rb: 'ruby', php: 'php', xml: 'xml', toml: 'toml', lua: 'lua',
+  };
+
+  function iconFor(name, isFolder, open) {
+    const set = icons[effective()];
+    const key = name.split('/').pop().toLowerCase();
+    if (isFolder) {
+      const id = (open && set.folderNamesExpanded[key]) || set.folderNames[key]
+        || (open && set.folderExpanded) || set.folder;
+      return icons.images[id];
+    }
+    let id = set.fileNames[key];
+    const parts = key.split('.');
+    for (let i = 1; !id && i < parts.length; i++) id = set.fileExtensions[parts.slice(i).join('.')];
+    id ||= set.languageIds[languages[parts.at(-1)]] || set.file;
+    return icons.images[id];
+  }
+
+  function paintIcons() {
+    if (!icons) return;
+    const selector = 'svg.octicon-file, svg.octicon-file-directory-fill, svg.octicon-file-directory-open-fill';
+    for (const svg of document.querySelectorAll(selector)) {
+      const row = svg.closest('[role="treeitem"], tr, .Box-row');
+      if (!row) continue;
+      const label = row.matches('[role="treeitem"]')
+        ? row.querySelector('[class*="TreeView-item-content-text"]')
+        : row.querySelector('a[href*="/blob/"], a[href*="/tree/"]');
+      const name = label?.textContent.trim();
+      if (!name) continue;
+      const src = iconFor(name, !svg.classList.contains('octicon-file'), svg.classList.contains('octicon-file-directory-open-fill'));
+      let img = svg.nextElementSibling?.matches('img.vsix-icon') ? svg.nextElementSibling : null;
+      if (!src) {
+        img?.remove();
+        svg.style.display = '';
+        continue;
+      }
+      if (!img) {
+        img = document.createElement('img');
+        img.className = 'vsix-icon';
+        img.width = img.height = 16;
+        img.alt = '';
+        svg.after(img);
+      }
+      if (img.getAttribute('src') !== src) img.src = src;
+      svg.style.display = 'none';
+    }
+  }
+
+  function enforce() {
+    const root = document.documentElement;
+    const current = effective();
+    const wanted = { 'data-color-mode': current, 'data-light-theme': 'light', 'data-dark-theme': 'dark' };
+    for (const [key, value] of Object.entries(wanted)) {
+      if (root.getAttribute(key) !== value) root.setAttribute(key, value);
+    }
+    const link = document.querySelector(`link[data-color-theme="${current}"]`);
+    if (link?.dataset.href && !link.getAttribute('href')) link.href = link.dataset.href;
+    if (!style.isConnected) root.append(style);
+  }
+
+  function apply() {
+    const color = GM_getValue(`color-${effective()}`);
+    const icon = GM_getValue('icon');
+    const stored = (color && GM_getValue(`data:${color}`)) || '';
+    const css = typeof stored === 'string' ? stored : stored.base + (GM_getValue('full', true) ? stored.extra : '');
+    style.textContent = `:root{color-scheme:${effective()}}${css}`;
+    const data = icon && GM_getValue(`data:${icon}`);
+    icons = data ? (data.dark ? data : { images: data.images, dark: data, light: data }) : null;
+    enforce();
+    document.querySelectorAll('img.vsix-icon').forEach(img => {
+      img.previousElementSibling.style.display = '';
+      img.remove();
+    });
+    paintIcons();
+  }
+
+  function migrate() {
+    const items = GM_getValue('items', []);
+    for (const item of items) {
+      if (item.type !== 'color' || item.variant) continue;
+      const stored = GM_getValue(`data:${item.id}`, '');
+      const hex = String(stored.base ?? stored).match(/--bgColor-default:#([0-9a-f]{6})/i)?.[1];
+      const light = hex && [0, 2, 4].reduce((sum, i) => sum + parseInt(hex.slice(i, i + 2), 16), 0) > 382;
+      item.variant = light ? 'light' : 'dark';
+      if (GM_getValue('color') === item.id) GM_setValue(slot(item), item.id);
+    }
+    GM_setValue('items', items);
+    GM_deleteValue('color');
+  }
+
+  const element = (tag, props = {}, ...children) => {
+    const node = Object.assign(document.createElement(tag), props);
+    node.append(...children);
+    return node;
+  };
+
+  function swatches(item) {
+    const data = GM_getValue(`data:${item.id}`, '');
+    const colors = data.swatch || ['bgColor-default', 'fgColor-default', 'fgColor-accent']
+      .map(key => String(data).match(new RegExp(`--${key}:([^;!}]+)`))?.[1]);
+    return element('b', { className: 'swatches' }, ...colors.filter(Boolean).map(color => {
+      const dot = element('em');
+      dot.style.background = color;
+      return dot;
+    }));
+  }
+
+  const trashIcon = '<svg viewBox="0 0 16 16" width="18" height="18" fill="currentColor" aria-hidden="true"><path d="M11 1.75V3h2.25a.75.75 0 0 1 0 1.5H2.75a.75.75 0 0 1 0-1.5H5V1.75C5 .784 5.784 0 6.75 0h2.5C10.216 0 11 .784 11 1.75ZM4.496 6.675l.66 6.6a.25.25 0 0 0 .249.225h5.19a.25.25 0 0 0 .249-.225l.66-6.6a.75.75 0 0 1 1.492.149l-.66 6.6A1.748 1.748 0 0 1 10.595 15h-5.19a1.75 1.75 0 0 1-1.741-1.575l-.66-6.6a.75.75 0 1 1 1.492-.15ZM6.5 1.75V3h3V1.75a.25.25 0 0 0-.25-.25h-2.5a.25.25 0 0 0-.25.25Z"/></svg>';
+
+  function exportBackup() {
+    const items = GM_getValue('items', []);
+    const backup = {
+      app: 'github-vsix-themer',
+      items,
+      data: Object.fromEntries(items.map(i => [i.id, GM_getValue(`data:${i.id}`)])),
+      settings: Object.fromEntries(['mode', 'full', 'icon', 'color-light', 'color-dark']
+        .map(key => [key, GM_getValue(key)]).filter(([, value]) => value !== undefined)),
+    };
+    const url = URL.createObjectURL(new Blob([JSON.stringify(backup)], { type: 'application/json' }));
+    const link = element('a', { href: url, download: 'github-vsix-themes.json' });
+    document.body.append(link);
+    link.click();
+    link.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 10000);
+  }
+
+  async function restoreBackup(file) {
+    const backup = JSON.parse(await file.text());
+    if (backup.app !== 'github-vsix-themer' || !Array.isArray(backup.items)) throw new Error('Not a themes backup file');
+    const items = new Map(GM_getValue('items', []).map(i => [i.id, i]));
+    for (const item of backup.items) {
+      if (!backup.data?.[item.id]) continue;
+      GM_setValue(`data:${item.id}`, backup.data[item.id]);
+      items.set(item.id, item);
+    }
+    GM_setValue('items', [...items.values()]);
+    for (const [key, value] of Object.entries(backup.settings || {})) GM_setValue(key, value);
+    mode = GM_getValue('mode', 'auto');
+  }
+
+  function openPanel() {
+    if (document.getElementById('vsix-themer')) return;
+    const host = element('div', { id: 'vsix-themer' });
+    const root = host.attachShadow({ mode: 'open' });
+    root.innerHTML = `
+      <style>
+        dialog{width:min(760px,calc(100vw - 32px));padding:0;border-radius:12px;border:1px solid var(--borderColor-default,#888);background:var(--bgColor-default,#fff);color:var(--fgColor-default,#222);font:16px system-ui,sans-serif;box-shadow:0 12px 32px #0006}
+        dialog::backdrop{background:#0006}
+        main{display:flex;flex-direction:column;box-sizing:border-box;height:min(720px,85vh);padding:20px}
+        header,form,nav,li,.bar{display:flex;gap:10px;align-items:center}
+        header b{flex:1;font-size:20px}
+        form,.bar{margin-top:14px}
+        input{flex:1;min-width:0}
+        input,button{font:inherit;color:inherit;background:var(--bgColor-muted,#eee);border:1px solid var(--borderColor-default,#888);border-radius:6px;padding:7px 14px}
+        button{cursor:pointer}
+        button[aria-pressed="true"]{background:var(--bgColor-accent-emphasis,#0969da);color:var(--button-primary-fgColor-rest,#fff)}
+        .plain{background:none;border:0}
+        a{color:inherit;background:var(--bgColor-muted,#eee);border:1px solid var(--borderColor-default,#888);border-radius:6px;padding:7px 14px;text-decoration:none;white-space:nowrap}
+        a{align-self:flex-start;margin-top:10px}
+        a[hidden]{display:none}
+        form[hidden]{display:none}
+        small em{font-style:normal;border:1px solid var(--borderColor-default,#888);border-radius:999px;padding:1px 8px;margin-left:4px}
+        nav[data-views]{margin-top:14px}
+        .swatches{display:flex;gap:4px}
+        .swatches em{width:14px;height:14px;border-radius:50%;border:1px solid var(--borderColor-default,#888)}
+        li small{color:var(--fgColor-muted,#666);white-space:nowrap}
+        small svg{vertical-align:-2px}
+        footer{display:flex;gap:10px;align-items:center;margin-top:14px}
+        footer label{flex:1;display:flex;gap:8px;align-items:center}
+        footer input{flex:none}
+        .info{cursor:help;color:var(--fgColor-muted,#666)}
+        ul{list-style:none;padding:0;margin:10px 0 0;flex:1;min-height:0;overflow:auto;overscroll-behavior:contain}
+        li{padding:2px 6px;min-height:44px;border-bottom:1px solid var(--borderColor-default,#888)}
+        li:nth-child(even){background:color-mix(in srgb,currentColor 6%,transparent)}
+        li:hover{background:color-mix(in srgb,currentColor 12%,transparent)}
+        li.active{box-shadow:inset 3px 0 var(--bgColor-accent-emphasis,#0969da)}
+        .pick,.pick[aria-pressed="true"]{flex:1;min-width:0;display:flex;gap:10px;align-items:center;text-align:left;background:none;border:0;color:inherit}
+        .remove{display:flex;background:none;border:0;padding:8px}
+        .remove:hover{color:var(--fgColor-danger,#d1242f)}
+        li span{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+        i{width:18px;font-style:normal}
+        .toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:1;display:flex;gap:12px;align-items:flex-start;width:max-content;max-width:min(520px,calc(100vw - 32px));box-sizing:border-box;padding:12px 16px;border-radius:8px;border:1px solid var(--borderColor-default,#888);border-left:4px solid var(--fgColor-success,#2da44e);background:var(--overlay-bgColor,#fff);box-shadow:0 8px 24px #0006}
+        .toast.error{border-left-color:var(--fgColor-danger,#d1242f)}
+        .toast[hidden]{display:none}
+        .toast p{margin:0;white-space:pre-line;overflow-wrap:anywhere}
+      </style>
+      <dialog aria-label="VSIX themes"><main>
+        <header><b>VSIX themes</b><nav data-modes></nav><button class="plain" data-close aria-label="Close">✕</button></header>
+        <div class="bar"><nav data-tabs></nav><input type="search" aria-label="Search installed" placeholder="Search installed"></div>
+        <nav data-views hidden></nav>
+        <ul></ul>
+        <form hidden><input type="url" required aria-label="Theme link" placeholder="Paste an Open VSX or .vsix link"><button>Install</button></form>
+        <a href="https://open-vsx.org/search?category=Themes" target="_blank" rel="noopener" hidden>Browse on open-vsx.org ↗</a>
+        <footer><label><input type="checkbox" data-full>Theme whole page<span class="info" title="Also themes diffs, buttons, menus and status colors. Turn it off if parts of GitHub look wrong." aria-label="Also themes diffs, buttons, menus and status colors. Turn it off if parts of GitHub look wrong." role="img" tabindex="0">ⓘ</span></label><button type="button" data-export>Export</button><button type="button" data-restore>Restore</button><input type="file" accept=".json" hidden></footer>
+      </main><div class="toast" role="alert" hidden><p></p><button type="button" class="plain" aria-label="Dismiss">✕</button></div></dialog>`;
+    const $ = selector => root.querySelector(selector);
+    const dialog = $('dialog');
+    const list = $('ul');
+    const search = $('input[type="search"]');
+    let tab = GM_getValue('items', []).length ? effective() : 'find';
+
+    const choices = (nav, options, current, pick) => nav.replaceChildren(...options.map(([value, text]) =>
+      element('button', { type: 'button', textContent: text, ariaPressed: String(value === current), onclick: () => pick(value) })));
+
+    const row = item => {
+      const active = GM_getValue(slot(item)) === item.id;
+      const toggle = element('button', {
+        type: 'button', className: 'pick', title: item.label, ariaPressed: String(active),
+        onclick: () => {
+          if (active) GM_deleteValue(slot(item));
+          else GM_setValue(slot(item), item.id);
+          apply();
+          render();
+        },
+      },
+        element('i', { textContent: active ? '✓' : '' }),
+        element('span', { textContent: item.label }),
+        ...(item.type === 'color' ? [swatches(item)] : []));
+      return element('li', { className: active ? 'active' : '' }, toggle);
+    };
+
+    let results = [];
+    let lastSlot = effective();
+    const busy = new Map();
+    const known = new Map();
+
+    const paint = () => {
+      root.querySelectorAll('[data-progress]').forEach(node => {
+        if (busy.has(node.dataset.progress)) node.textContent = busy.get(node.dataset.progress);
+      });
+      root.querySelectorAll('[data-lock]').forEach(node => {
+        if (busy.has(node.dataset.lock)) node.disabled = true;
+      });
+    };
+
+    const chips = kinds => ['Light', 'Dark', 'Icons'].filter(k => kinds.includes(k)).map(k => element('em', { textContent: k }));
+
+    const loadTags = async page => {
+      if (known.has(page)) return;
+      known.set(page, []);
+      try {
+        const info = await request(page.replace('/extension/', '/api/'), 'json');
+        const { contributes = {} } = await request(info.files.manifest, 'json');
+        known.set(page, [
+          ...(contributes.themes || []).map(t => ['vs', 'hc-light'].includes(t.uiTheme) ? 'Light' : 'Dark'),
+          ...(contributes.iconThemes?.length ? ['Icons'] : []),
+        ]);
+        root.querySelectorAll('[data-tags]').forEach(node => {
+          if (node.dataset.tags === page) node.replaceChildren(...chips(known.get(page)));
+        });
+      } catch {
+        known.delete(page);
+      }
+    };
+    const newest = new Map();
+    let view = GM_getValue('items', []).length ? 'installed' : 'available';
+    let note = '';
+    let timer;
+    let latest = 0;
+    let total = 0;
+    let loading = false;
+    let shown = '';
+    const find = async (more = false) => {
+      const ticket = ++latest;
+      loading = true;
+      if (!more) {
+        results = [];
+        total = 0;
+        note = 'Searching…';
+        render();
+      }
+      try {
+        const data = await request(`https://open-vsx.org/api/-/search?category=Themes&size=30&offset=${results.length}&sortBy=${search.value ? 'relevance' : 'downloadCount'}&query=${encodeURIComponent(search.value)}`, 'json');
+        if (ticket !== latest) return;
+        const seen = new Set(results.map(extensionPage));
+        const added = data.extensions.filter(e => !seen.has(extensionPage(e)));
+        results = [...results, ...added];
+        total = added.length ? data.totalSize : results.length;
+        note = results.length ? '' : 'No matches';
+        loading = false;
+        render();
+        fill();
+      } catch (e) {
+        if (ticket !== latest) return;
+        loading = false;
+        if (more) return status(e.message);
+        note = e.message;
+        render();
+      }
+    };
+
+    const fill = () => {
+      if (tab !== 'find' || view !== 'available' || loading || results.length >= total) return;
+      if (list.scrollTop + list.clientHeight >= list.scrollHeight - 80) find(true);
+    };
+
+    const run = async (control, task) => {
+      control.disabled = true;
+      try {
+        await task();
+      } catch (e) {
+        status(e.message);
+        control.disabled = false;
+      }
+    };
+
+    const install = async (link, activate) => {
+      const key = owner(new URL(link.trim()).href);
+      if (busy.has(key)) return;
+      const progress = text => {
+        busy.set(key, text);
+        paint();
+      };
+      try {
+        progress('Installing…');
+        await importVsix(link, activate, progress);
+        apply();
+      } finally {
+        busy.delete(key);
+        render();
+      }
+    };
+
+    const entry = (label, downloads, author, title, page) => {
+      const action = element('button', { type: 'button', textContent: 'Install' });
+      action.dataset.progress = action.dataset.lock = owner(page);
+      action.onclick = () => run(action, () => install(page));
+      const tags = element('small', {}, ...chips(known.get(page) || []));
+      tags.dataset.tags = page;
+      const count = element('small', { title: `${downloads.toLocaleString()} downloads by ${author}` });
+      count.innerHTML = '<svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 2v8M4.5 7 8 10.5 11.5 7M3 14h10"/></svg> ';
+      count.append(new Intl.NumberFormat('en', { notation: 'compact' }).format(downloads).toLowerCase());
+      const li = element('li', {},
+        element('span', { textContent: label, title }),
+        tags,
+        count,
+        action);
+      li.dataset.page = page;
+      if (!known.has(page)) watcher.observe(li);
+      return li;
+    };
+
+    const checkUpdate = (key, page) => {
+      if (newest.has(key)) return newest.get(key);
+      newest.set(key, null);
+      request(page.replace('/extension/', '/api/'), 'json')
+        .then(info => {
+          newest.set(key, info.version);
+          render();
+        })
+        .catch(() => status('Could not check some themes for updates'));
+      return null;
+    };
+
+    const installedEntry = ({ items, label }) => {
+      const { source, id, version } = items[0];
+      const [publisher, ...rest] = id.split(':')[0].split('.');
+      const link = source || extensionPage({ namespace: publisher, name: rest.join('.') });
+      const page = basePage(link);
+      const latest = page.startsWith('https://open-vsx.org/extension/') ? checkUpdate(owner(link), page) : null;
+      const control = (props, task) => {
+        const node = element('button', { type: 'button', ...props });
+        node.dataset.lock = owner(link);
+        node.onclick = () => run(node, task);
+        return node;
+      };
+      const uninstall = control({ className: 'remove', title: 'Uninstall', ariaLabel: `Uninstall ${label}` }, async () => {
+        if (!confirm(`Uninstall ${label}?`)) return render();
+        removeItems(items);
+        apply();
+        render();
+        status(`Uninstalled ${label}`, true);
+      });
+      uninstall.innerHTML = trashIcon;
+      const detail = element('small', { textContent: version ? `v${version}` : '' });
+      detail.dataset.progress = owner(link);
+      return element('li', {},
+        element('span', { textContent: label, title: items.map(i => i.label).join('\n') }),
+        element('small', {}, ...chips(items.map(i => i.type === 'icon' ? 'Icons' : i.variant === 'light' ? 'Light' : 'Dark'))),
+        detail,
+        ...(latest && version && latest !== version
+          ? [control({ textContent: `Update to ${latest}` }, () => install(page, false))]
+          : []),
+        control({ textContent: '↻', className: 'remove', title: 'Reinstall', ariaLabel: `Reinstall ${label}` }, () => install(link, false)),
+        uninstall);
+    };
+
+    const grouped = () => {
+      const groups = new Map();
+      for (const item of GM_getValue('items', [])) {
+        const key = item.source ? owner(item.source) : item.id.split(':')[0];
+        groups.set(key, [...(groups.get(key) || []), item]);
+      }
+      return groups;
+    };
+
+    const sections = () => {
+      const groups = grouped();
+      const query = search.value.toLowerCase();
+      const installed = [...groups.values()]
+        .map(items => ({ items, label: items[0].extension || [...new Set(items.map(i => i.label))].join(', ') }))
+        .filter(g => [g.label, ...g.items.map(i => i.label)].some(text => text.toLowerCase().includes(query)))
+        .map(installedEntry);
+      const others = results
+        .filter(e => !ownedBy(extensionPage(e)).length)
+        .map(e => entry(e.displayName || e.name, e.downloadCount || 0, e.namespace,
+          e.description || e.name, extensionPage(e)));
+      const message = textContent => [element('li', { textContent })];
+      if (view === 'installed') return installed.length ? installed : message(query ? 'No matches' : 'Nothing installed');
+      return note ? message(note) : others;
+    };
+
+    const render = () => {
+      search.placeholder = tab === 'find' ? 'Search Open VSX' : 'Search installed';
+      $('form').hidden = $('a').hidden = tab !== 'find';
+      watcher.disconnect();
+      const finding = tab === 'find';
+      const count = kind => GM_getValue('items', []).filter(i => (i.type === 'icon' ? 'icon' : i.variant) === kind).length;
+      const views = finding
+        ? [['installed', `Installed (${grouped().size})`], ['available', 'Browse']]
+        : [['light', `Light (${count('light')})`], ['dark', `Dark (${count('dark')})`], ['icon', `Icons (${count('icon')})`]];
+      choices($('[data-views]'), views, finding ? view : tab, value => {
+        if (finding) view = value;
+        else tab = lastSlot = value;
+        render();
+        fill();
+      });
+      $('[data-full]').checked = GM_getValue('full', true);
+      choices($('[data-modes]'), [['auto', 'Auto'], ['light', 'Light'], ['dark', 'Dark']], mode, value => {
+        mode = value;
+        GM_setValue('mode', value);
+        lastSlot = effective();
+        if (tab !== 'find') tab = lastSlot;
+        apply();
+        render();
+      });
+      choices($('[data-tabs]'), [['themes', 'Themes'], ['find', 'Open VSX']], finding ? 'find' : 'themes', value => {
+        tab = value === 'find' ? 'find' : lastSlot;
+        search.value = '';
+        clearTimeout(timer);
+        if (tab === 'find') find();
+        else render();
+      });
+      if (tab === 'find') {
+        const top = shown === view ? list.scrollTop : 0;
+        list.replaceChildren(...sections());
+        list.scrollTop = top;
+        shown = view;
+        paint();
+        return;
+      }
+      shown = '';
+      const query = search.value.toLowerCase();
+      const rows = GM_getValue('items', [])
+        .filter(i => (i.type === 'icon' ? 'icon' : i.variant) === tab && i.label.toLowerCase().includes(query))
+        .map(row);
+      list.replaceChildren(...(rows.length ? rows : [element('li', { textContent: query ? 'No matches' : 'Nothing installed' })]));
+    };
+
+    const watcher = new IntersectionObserver(seen => {
+      for (const { isIntersecting, target } of seen) {
+        if (!isIntersecting) continue;
+        watcher.unobserve(target);
+        loadTags(target.dataset.page);
+      }
+    }, { root: list });
+
+    let hideToast;
+    status = (text, ok = false) => {
+      const toast = $('.toast');
+      clearTimeout(hideToast);
+      toast.hidden = !text;
+      toast.classList.toggle('error', !ok);
+      toast.querySelector('p').textContent = text;
+      if (ok) hideToast = setTimeout(() => { toast.hidden = true; }, 3000);
+    };
+    $('.toast button').onclick = () => status('');
+    list.onscroll = fill;
+    search.oninput = () => {
+      latest++;
+      clearTimeout(timer);
+      if (tab === 'find') timer = setTimeout(() => find(), 400);
+      else render();
+    };
+    $('[data-full]').onchange = event => {
+      GM_setValue('full', event.target.checked);
+      apply();
+    };
+    const picker = $('input[type="file"]');
+    $('[data-export]').onclick = exportBackup;
+    $('[data-restore]').onclick = () => picker.click();
+    picker.onchange = async () => {
+      try {
+        if (!confirm('Restore this backup? It overwrites matching themes and your settings.')) return void (picker.value = '');
+        await restoreBackup(picker.files[0]);
+        apply();
+        render();
+        status('Restored', true);
+      } catch (e) {
+        status(e.message);
+      }
+      picker.value = '';
+    };
+    $('[data-close]').onclick = () => dialog.close();
+    dialog.onclick = event => { if (event.target === dialog) dialog.close(); };
+    const page = document.documentElement.style;
+    const { overflow, scrollbarGutter } = page;
+    dialog.onclose = () => {
+      page.overflow = overflow;
+      page.scrollbarGutter = scrollbarGutter;
+      host.remove();
+    };
+    for (const type of ['keydown', 'keyup', 'keypress']) host.addEventListener(type, event => event.stopPropagation());
+    $('form').onsubmit = async event => {
+      event.preventDefault();
+      const submit = $('form button');
+      const input = $('form input');
+      submit.disabled = true;
+      const link = input.value;
+      input.value = '';
+      try {
+        submit.dataset.progress = submit.dataset.lock = owner(new URL(link.trim()).href);
+        await install(link);
+      } catch (e) {
+        status(e.message);
+        input.value ||= link;
+      }
+      delete submit.dataset.progress;
+      delete submit.dataset.lock;
+      submit.textContent = 'Install';
+      submit.disabled = false;
+    };
+    document.body.append(host);
+    render();
+    dialog.showModal();
+    page.scrollbarGutter = 'stable';
+    page.overflow = 'hidden';
+    if (tab === 'find') find();
+  }
+
+  function addMenuEntry() {
+    if (document.querySelector('[data-vsix-entry]')) return;
+    const link = document.querySelector('[role="dialog"] a[href="/settings/profile"], [role="dialog"] a[href="/settings"], dialog a[href="/settings/profile"], dialog a[href="/settings"]');
+    const item = link?.closest('li');
+    if (!item) return;
+    const entry = item.cloneNode(true);
+    entry.dataset.vsixEntry = '';
+    for (const node of [entry, ...entry.querySelectorAll('*')]) {
+      for (const name of ['id', 'href', 'aria-labelledby', 'aria-describedby', 'aria-keyshortcuts', 'data-hotkey']) node.removeAttribute(name);
+    }
+    const walker = document.createTreeWalker(entry, NodeFilter.SHOW_TEXT);
+    const texts = [];
+    while (walker.nextNode()) if (walker.currentNode.textContent.trim()) texts.push(walker.currentNode);
+    if (!texts.length) return;
+    texts[0].textContent = 'VSIX themes';
+    texts.slice(1).forEach(node => { node.textContent = ''; });
+    const svg = entry.querySelector('svg');
+    if (svg) {
+      svg.setAttribute('viewBox', '0 0 16 16');
+      svg.innerHTML = '<path d="M8 1a7 7 0 1 0 0 14c1 0 1.5-.6 1.5-1.4 0-1-.8-1.1-.8-1.9 0-.6.5-1 1.2-1H12a3 3 0 0 0 3-3C15 4 11.9 1 8 1ZM4 9a1 1 0 1 1 0-2 1 1 0 0 1 0 2Zm2-3.5a1 1 0 1 1 0-2 1 1 0 0 1 0 2Zm4 0a1 1 0 1 1 0-2 1 1 0 0 1 0 2Z"/>';
+    }
+    const target = entry.querySelector('a, button') || entry;
+    target.tabIndex = 0;
+    target.setAttribute('role', 'button');
+    target.style.cursor = 'pointer';
+    const activate = event => {
+      event.preventDefault();
+      item.closest('[role="dialog"], dialog')?.querySelector('button[aria-label^="Close"]')?.click();
+      openPanel();
+    };
+    target.addEventListener('click', activate);
+    target.addEventListener('keydown', event => { if (event.key === 'Enter') activate(event); });
+    item.before(entry);
+  }
+
+  GM_registerMenuCommand('Themes…', openPanel);
+  let queued = false;
+  new MutationObserver(() => {
+    if (queued) return;
+    queued = true;
+    requestAnimationFrame(() => {
+      queued = false;
+      enforce();
+      paintIcons();
+      addMenuEntry();
+    });
+  }).observe(document.documentElement, { childList: true, subtree: true, characterData: true });
+  new MutationObserver(enforce).observe(document.documentElement, {
+    attributeFilter: ['data-color-mode', 'data-light-theme', 'data-dark-theme'],
+  });
+  system.addEventListener('change', apply);
+  migrate();
+  apply();
+})();
