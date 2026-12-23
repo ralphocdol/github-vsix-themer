@@ -437,14 +437,14 @@
         li:hover{background:color-mix(in srgb,currentColor 12%,transparent)}
         li.active{box-shadow:inset 3px 0 var(--bgColor-accent-emphasis,#0969da)}
         .pick,.pick[aria-pressed="true"]{flex:1;min-width:0;display:flex;gap:10px;align-items:center;text-align:left;background:none;border:0;color:inherit}
-        .remove{display:flex;background:none;border:0;padding:8px}
+        .remove,.link{display:flex;align-items:center;justify-content:center;width:34px;height:34px;padding:0;background:none;border:0;color:inherit;text-decoration:none;line-height:1;flex:0 0 34px;align-self:center;margin:0;border-radius:0;box-sizing:border-box}
         .remove:hover{color:var(--fgColor-danger,#d1242f)}
-        .link{color:var(--fgColor-muted,#666);text-decoration:none;flex:0 0 auto;background:none;border:0;padding:0;margin:0;border-radius:0;align-self:auto}
+        .link{color:var(--fgColor-muted,#666);font-size:18px}
         .link:hover{color:var(--fgColor-accent,#0969da)}
         li span{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
         i{width:18px;font-style:normal}
         .logo{width:24px;height:24px;flex:0 0 24px;border-radius:4px;object-fit:contain}
-        i.logo{display:block;background:color-mix(in srgb,currentColor 12%,transparent);border:1px solid color-mix(in srgb,currentColor 12%,transparent);box-sizing:border-box}
+        i.logo{display:block;background:color-mix(in srgb,currentColor 10%,transparent)}
         .toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:1;display:flex;gap:12px;align-items:flex-start;width:max-content;max-width:min(520px,calc(100vw - 32px));box-sizing:border-box;padding:12px 16px;border-radius:8px;border:1px solid var(--borderColor-default,#888);border-left:4px solid var(--fgColor-success,#2da44e);background:var(--overlay-bgColor,#fff);box-shadow:0 8px 24px #0006}
         .toast.error{border-left-color:var(--fgColor-danger,#d1242f)}
         .toast[hidden]{display:none}
