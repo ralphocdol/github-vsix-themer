@@ -231,7 +231,6 @@
     const errors = [];
     let added = 0;
     const applied = new Set();
-    const installed = [];
     const entries = [
       ...(pkg.contributes?.themes || []).map(t => ({
         ...t, type: 'color', variant: ['vs', 'hc-light'].includes(t.uiTheme) ? 'light' : 'dark',
@@ -253,9 +252,8 @@
         else items[index] = { ...items[index], ...item };
         added++;
         owned.delete(id);
-        if (!applied.has(slot(item))) {
-          if (activate) GM_setValue(slot(item), id);
-          else installed.push(item);
+        if (activate && !applied.has(slot(item))) {
+          GM_setValue(slot(item), id);
           applied.add(slot(item));
         }
       } catch (e) {
@@ -266,7 +264,6 @@
     if (!errors.length && entries.length) removeItems(items.filter(i => owned.has(i.id)));
     if (!entries.length) throw new Error('This extension has no color or icon themes');
     status([`Installed ${added}`, ...errors].join('\n'), !errors.length);
-    return installed;
   }
 
   const languages = {
@@ -485,7 +482,7 @@
         i{width:18px;font-style:normal}
         .logo{width:24px;height:24px;flex:0 0 24px;border-radius:4px;object-fit:contain}
         i.logo{display:block;background:color-mix(in srgb,currentColor 10%,transparent)}
-        .toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:1;display:flex;gap:12px;align-items:flex-start;width:max-content;max-width:min(520px,calc(100vw - 32px));box-sizing:border-box;padding:12px 16px;border-radius:8px;border:1px solid var(--borderColor-default,#888);border-left:4px solid var(--fgColor-success,#2da44e);background:var(--overlay-bgColor,#fff);box-shadow:0 8px 24px #0006}
+        .toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:1;display:flex;gap:12px;align-items:center;width:max-content;max-width:min(520px,calc(100vw - 32px));box-sizing:border-box;padding:12px 16px;border-radius:8px;border:1px solid var(--borderColor-default,#888);border-left:4px solid var(--fgColor-success,#2da44e);background:var(--overlay-bgColor,#fff);box-shadow:0 8px 24px #0006}
         .toast.error{border-left-color:var(--fgColor-danger,#d1242f)}
         .toast[hidden]{display:none}
         .toast p{margin:0;white-space:pre-line;overflow-wrap:anywhere}
@@ -601,10 +598,7 @@
       };
       try {
         progress('Installing…');
-        const installed = await importVsix(link, activate, progress);
-        if (activate !== false && installed.length && confirm(`Apply installed theme${installed.length > 1 ? 's' : ''} now?`)) {
-          for (const item of installed) GM_setValue(slot(item), item.id);
-        }
+        await importVsix(link, activate, progress);
         apply();
       } finally {
         busy.delete(key);
