@@ -39,7 +39,7 @@
     const m = url.hostname === 'open-vsx.org' && url.pathname.match(/^\/extension\/([^/]+)\/([^/]+)(?:\/([^/]+))?/);
     if (!m) return { download: url.href };
     const info = await request(`https://open-vsx.org/api/${m.slice(1).filter(Boolean).join('/')}`, 'json');
-    return { download: info.files.download, icon: info.files?.icon };
+    return { download: info.files.download, icon: info.files?.icon, timestamp: info.timestamp, verified: info.verified };
   }
 
   const parseJsonc = text => JSON.parse(text
@@ -182,6 +182,11 @@
   const basePage = source => source.replace(/^(https:\/\/open-vsx\.org\/extension\/[^/?#]+\/[^/?#]+).*$/i, '$1');
   const owner = source => basePage(source).toLowerCase();
   const extensionPage = e => `https://open-vsx.org/extension/${e.namespace}/${e.name}`;
+  const fullDate = timestamp => {
+    if (!timestamp) return '';
+    const date = new Date(timestamp);
+    return Number.isNaN(date.getTime()) ? '' : date.toLocaleString();
+  };
   const ownedBy = source => GM_getValue('items', []).filter(i => i.source
     ? owner(i.source) === owner(source)
     : owner(source).startsWith('https://open-vsx.org/extension/')
@@ -201,6 +206,10 @@
     const owned = new Set(ownedBy(source).map(i => i.id));
     status('');
     const meta = await vsixInfo(source);
+    if (meta.verified === false && !owned.size) {
+      const name = source.replace(/^https:\/\/open-vsx\.org\/extension\//, '') || 'This extension';
+      if (!confirm(`${name} is not verified on Open VSX.\n\nInstall it anyway?`)) throw new Error('Install cancelled');
+    }
     const buffer = await request(meta.download, 'arraybuffer', e => {
       if (e.lengthComputable) progress(`Installing… ${Math.round(e.loaded / e.total * 100)}%`);
     });
@@ -236,6 +245,7 @@
         if (!owned.has(id) && items.some(i => i.id === id)) throw new Error('Already installed from another link. Remove it first.');
         const data = entry.type === 'color' ? themeCss(readTheme(zip, path)) : readIcons(zip, path);
         const item = { id, label, type: entry.type, variant: entry.variant, source, extension: name(pkg.displayName) || pkg.name, version: pkg.version, icon };
+        if (meta.timestamp) item.timestamp = meta.timestamp;
         GM_setValue(`data:${id}`, data);
         const index = items.findIndex(i => i.id === id);
         if (index < 0) items.push(item);
@@ -609,11 +619,11 @@
       title: `Open ${label} on Open VSX`, ariaLabel: `Open ${label} on Open VSX`, textContent: '↗',
     });
 
-    const entry = (label, downloads, author, title, page, icon) => {
+    const entry = (label, downloads, author, title, page, icon, timestamp) => {
       const action = element('button', { type: 'button', textContent: 'Install' });
       action.dataset.progress = action.dataset.lock = owner(page);
       action.onclick = () => run(action, () => install(page));
-      const count = element('small', { title: `${downloads.toLocaleString()} downloads by ${author}` });
+      const count = element('small', { title: `${downloads.toLocaleString()} downloads by ${author}${timestamp ? `\nUpdated ${fullDate(timestamp)}` : ''}` });
       count.innerHTML = '<svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 2v8M4.5 7 8 10.5 11.5 7M3 14h10"/></svg> ';
       count.append(new Intl.NumberFormat('en', { notation: 'compact' }).format(downloads).toLowerCase());
       return element('li', {},
@@ -633,16 +643,16 @@
           let icon = info.files?.icon;
           if (icon) {
             try { icon = dataUri(new Uint8Array(await request(icon, 'arraybuffer')), icon); } catch {}
-            const items = GM_getValue('items', []);
-            let changed = false;
-            for (const item of items) {
-              if (item.source && owner(item.source) === key && item.icon !== icon) {
-                item.icon = icon;
-                changed = true;
-              }
-            }
-            if (changed) GM_setValue('items', items);
           }
+          const items = GM_getValue('items', []);
+          let changed = false;
+          for (const item of items) {
+            if (item.source && owner(item.source) === key) {
+              if (icon && item.icon !== icon) { item.icon = icon; changed = true; }
+              if (info.timestamp && item.timestamp !== info.timestamp) { item.timestamp = info.timestamp; changed = true; }
+            }
+          }
+          if (changed) GM_setValue('items', items);
           render();
         })
         .catch(() => status('Could not check some themes for updates'));
@@ -650,7 +660,7 @@
     };
 
     const installedEntry = ({ items, label }) => {
-      const { source, id, version, icon } = items[0];
+      const { source, id, version, icon, timestamp } = items[0];
       const [publisher, ...rest] = id.split(':')[0].split('.');
       const link = source || extensionPage({ namespace: publisher, name: rest.join('.') });
       const page = basePage(link);
@@ -669,7 +679,7 @@
         status(`Uninstalled ${label}`, true);
       });
       uninstall.innerHTML = trashIcon;
-      const detail = element('small', { textContent: version ? `v${version}` : '' });
+      const detail = element('small', { title: timestamp ? `Updated ${fullDate(timestamp)}` : '', textContent: version ? `v${version}` : '' });
       detail.dataset.progress = owner(link);
       return element('li', {},
         iconImg(icon),
@@ -703,7 +713,7 @@
       const others = results
         .filter(e => !ownedBy(extensionPage(e)).length)
         .map(e => entry(e.displayName || e.name, e.downloadCount || 0, e.namespace,
-          e.description || e.name, extensionPage(e), e.files?.icon));
+          e.description || e.name, extensionPage(e), e.files?.icon, e.timestamp));
       const message = textContent => [element('li', { textContent })];
       if (view === 'installed') return installed.length ? installed : message(query ? 'No matches' : 'Nothing installed');
       return note ? message(note) : others;
