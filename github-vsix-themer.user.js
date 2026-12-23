@@ -1,12 +1,13 @@
 // ==UserScript==
 // @name         GitHub VSIX Themer
 // @namespace    https://github.com/ralphocdol/github-vsix-themer
-// @version      1.2.4
+// @version      1.3.0
 // @description  Apply VS Code color themes and file icons from Open VSX or .vsix files to GitHub.
 // @author       Ralph
 // @license      GPL-3.0-or-later
 // @match        https://github.com/*
 // @require      https://cdn.jsdelivr.net/npm/fflate@0.8.2/umd/index.js
+// @grant        GM_registerMenuCommand
 // @grant        GM_getValue
 // @grant        GM_setValue
 // @grant        GM_deleteValue
@@ -196,6 +197,8 @@
   const basePage = source => source.replace(/^(https?:\/\/[^/?#]+\/extension\/[^/?#]+\/[^/?#]+).*$/i, '$1');
   const owner = source => basePage(source).toLowerCase();
   const extensionPage = e => `${registry()}/extension/${e.namespace}/${e.name}`;
+  const iconKey = source => `icon:${owner(source)}`;
+  const sourceIcon = (source, fallback) => (source ? GM_getValue(iconKey(source), fallback) : fallback) || undefined;
   const fullDate = timestamp => {
     if (!timestamp) return '';
     const date = new Date(timestamp);
@@ -212,7 +215,11 @@
       GM_deleteValue(`data:${item.id}`);
       if (GM_getValue(slot(item)) === item.id) GM_deleteValue(slot(item));
     }
-    GM_setValue('items', GM_getValue('items', []).filter(i => !ids.has(i.id)));
+    const items = GM_getValue('items', []).filter(i => !ids.has(i.id));
+    GM_setValue('items', items);
+    for (const item of doomed) {
+      if (item.source && !items.some(i => i.source && owner(i.source) === owner(item.source))) GM_deleteValue(iconKey(item.source));
+    }
   }
 
   async function importVsix(input, activate = false, progress = () => {}) {
@@ -241,6 +248,7 @@
     if (!icon && meta.icon) {
       try { icon = dataUri(new Uint8Array(await request(meta.icon, 'arraybuffer')), meta.icon); } catch {}
     }
+    if (icon) GM_setValue(iconKey(source), icon);
     const items = GM_getValue('items', []);
     const errors = [];
     let added = 0;
@@ -258,12 +266,15 @@
         const id = `${pkg.publisher}.${pkg.name}:${entry.type}:${label}`;
         if (!owned.has(id) && items.some(i => i.id === id)) throw new Error('Already installed from another link. Remove it first.');
         const data = entry.type === 'color' ? themeCss(readTheme(zip, path)) : readIcons(zip, path);
-        const item = { id, label, type: entry.type, variant: entry.variant, source, extension: name(pkg.displayName) || pkg.name, version: pkg.version, icon };
+        const item = { id, label, type: entry.type, variant: entry.variant, source, extension: name(pkg.displayName) || pkg.name, version: pkg.version };
         if (meta.timestamp) item.timestamp = meta.timestamp;
         GM_setValue(`data:${id}`, data);
         const index = items.findIndex(i => i.id === id);
         if (index < 0) items.push(item);
-        else items[index] = { ...items[index], ...item };
+        else {
+          const { icon: _, ...prev } = items[index];
+          items[index] = { ...prev, ...item };
+        }
         added++;
         owned.delete(id);
         if (activate && !applied.has(slot(item))) {
@@ -419,9 +430,18 @@
 
   function exportBackup() {
     const items = GM_getValue('items', []);
+    const icons = {};
+    const clean = items.map(item => {
+      if (!item.source) return item;
+      const icon = sourceIcon(item.source, item.icon);
+      if (icon) icons[owner(item.source)] = icon;
+      const { icon: _, ...rest } = item;
+      return rest;
+    });
     const backup = {
       app: 'github-vsix-themer',
-      items,
+      items: clean,
+      ...(Object.keys(icons).length ? { icons } : {}),
       data: Object.fromEntries(items.map(i => [i.id, GM_getValue(`data:${i.id}`)])),
       settings: Object.fromEntries(['mode', 'full', 'icon', 'color-light', 'color-dark', 'registry']
         .map(key => [key, GM_getValue(key)]).filter(([, value]) => value !== undefined)),
@@ -441,7 +461,10 @@
     for (const item of backup.items) {
       if (!backup.data?.[item.id]) continue;
       GM_setValue(`data:${item.id}`, backup.data[item.id]);
-      items.set(item.id, item);
+      const icon = item.icon || backup.icons?.[item.source ? owner(item.source) : ''];
+      if (icon && item.source) GM_setValue(iconKey(item.source), icon);
+      const { icon: _, ...rest } = item;
+      items.set(item.id, item.source ? rest : item);
     }
     GM_setValue('items', [...items.values()]);
     for (const [key, value] of Object.entries(backup.settings || {})) GM_setValue(key, value);
@@ -598,10 +621,12 @@
     let total = 0;
     let loading = false;
     let shown = '';
+    let searched = '';
     const find = async (more = false) => {
       const ticket = ++latest;
       loading = true;
       if (!more) {
+        searched = search.value;
         results = [];
         total = 0;
         note = 'Searching…';
@@ -712,13 +737,14 @@
           GM_setValue('checks', { ...GM_getValue('checks', {}), [key]: { at: Date.now(), version } });
           let icon = info.files?.icon;
           if (icon) {
-            try { icon = dataUri(new Uint8Array(await request(icon, 'arraybuffer')), icon); } catch {}
+            try { icon = dataUri(new Uint8Array(await request(icon, 'arraybuffer')), icon); } catch { icon = undefined; }
           }
+          if (icon) GM_setValue(`icon:${key}`, icon);
           const items = GM_getValue('items', []);
           let changed = false;
           for (const item of items) {
             if (item.source && owner(item.source) === key) {
-              if (icon && item.icon !== icon) { item.icon = icon; changed = true; }
+              if (item.icon) { delete item.icon; changed = true; }
               if (info.timestamp && item.timestamp !== info.timestamp) { item.timestamp = info.timestamp; changed = true; }
             }
           }
@@ -756,7 +782,7 @@
       const detail = element('small', { title: timestamp ? `Updated ${fullDate(timestamp)}` : '', textContent: version ? `v${version}` : '' });
       detail.dataset.progress = owner(link);
       return element('li', {},
-        iconImg(icon),
+        iconImg(sourceIcon(source, icon)),
         element('span', { className: 'vsix-name', textContent: label, title: items.map(i => i.label).join('\n') }),
         element('small', {}, ...chips(items.map(i => i.type === 'icon' ? 'Icons' : i.variant === 'light' ? 'Light' : 'Dark'))),
         detail,
@@ -811,8 +837,11 @@
       choices($('[data-views]'), views, finding ? view : tab, value => {
         if (finding) view = value;
         else tab = lastSlot = value;
-        render();
-        fill();
+        if (finding && view === 'available' && search.value !== searched) find();
+        else {
+          render();
+          fill();
+        }
       });
       $('[data-full]').checked = GM_getValue('full', true);
       choices($('[data-modes]'), [['auto', 'Auto'], ['light', 'Light'], ['dark', 'Dark']], mode, value => {
@@ -860,7 +889,7 @@
     search.oninput = () => {
       latest++;
       clearTimeout(timer);
-      if (tab === 'find') timer = setTimeout(() => find(), 400);
+      if (tab === 'find' && view === 'available') timer = setTimeout(() => find(), 400);
       else render();
     };
     $('[data-full]').onchange = event => {
@@ -1003,6 +1032,7 @@
     else list.append(entry);
   }
 
+  GM_registerMenuCommand('VSIX Themes', openPanel);
   let queued = false;
   new MutationObserver(() => {
     if (queued) return;
