@@ -439,6 +439,8 @@
         input,button{font:inherit;color:inherit;background:var(--bgColor-muted,#eee);border:1px solid var(--borderColor-default,#888);border-radius:6px;padding:7px 14px}
         button{cursor:pointer}
         button[aria-pressed="true"]{background:var(--bgColor-accent-emphasis,#0969da);color:var(--button-primary-fgColor-rest,#fff)}
+        nav button{display:inline-flex;gap:8px;align-items:center}
+        .count{font:inherit;font-size:12px;line-height:1;min-width:1.2em;padding:5px 7px;border-radius:999px;background:color-mix(in srgb,currentColor 14%,transparent);color:inherit;text-align:center}
         .plain{background:none;border:0}
         a{color:inherit;background:var(--bgColor-muted,#eee);border:1px solid var(--borderColor-default,#888);border-radius:6px;padding:7px 14px;text-decoration:none;white-space:nowrap}
         a{align-self:flex-start;margin-top:10px}
@@ -490,8 +492,10 @@
     const search = $('input[type="search"]');
     let tab = GM_getValue('items', []).length ? effective() : 'find';
 
-    const choices = (nav, options, current, pick) => nav.replaceChildren(...options.map(([value, text]) =>
-      element('button', { type: 'button', textContent: text, ariaPressed: String(value === current), onclick: () => pick(value) })));
+    const choices = (nav, options, current, pick) => nav.replaceChildren(...options.map(([value, text, count]) =>
+      element('button', { type: 'button', ariaPressed: String(value === current), onclick: () => pick(value) },
+        text,
+        ...(count == null ? [] : [element('b', { className: 'count', textContent: String(count) })]))));
 
     const row = item => {
       const active = GM_getValue(slot(item)) === item.id;
@@ -738,8 +742,8 @@
       const finding = tab === 'find';
       const count = kind => GM_getValue('items', []).filter(i => (i.type === 'icon' ? 'icon' : i.variant) === kind).length;
       const views = finding
-        ? [['installed', `Installed (${grouped().size})`], ['available', 'Browse']]
-        : [['light', `Light (${count('light')})`], ['dark', `Dark (${count('dark')})`], ['icon', `Icons (${count('icon')})`]];
+        ? [['installed', 'Installed', grouped().size], ['available', 'Browse']]
+        : [['light', 'Light', count('light')], ['dark', 'Dark', count('dark')], ['icon', 'Icons', count('icon')]];
       choices($('[data-views]'), views, finding ? view : tab, value => {
         if (finding) view = value;
         else tab = lastSlot = value;
