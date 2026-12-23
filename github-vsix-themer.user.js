@@ -1,10 +1,12 @@
 // ==UserScript==
 // @name         GitHub VSIX Themer
-// @namespace    github-vsix-themer
+// @namespace    https://github.com/ralphocdol/github-vsix-themer
 // @version      1.0.0
+// @description  Apply VS Code color themes and file icons from Open VSX or .vsix files to GitHub.
+// @author       Ralph Ocdol
+// @license      GPL-3.0-or-later
 // @match        https://github.com/*
 // @require      https://cdn.jsdelivr.net/npm/fflate@0.8.2/umd/index.js
-// @grant        GM_registerMenuCommand
 // @grant        GM_getValue
 // @grant        GM_setValue
 // @grant        GM_deleteValue
@@ -876,7 +878,6 @@
     else list.append(entry);
   }
 
-  GM_registerMenuCommand('Themes…', openPanel);
   let queued = false;
   new MutationObserver(() => {
     if (queued) return;

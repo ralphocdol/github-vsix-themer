@@ -1,0 +1,37 @@
+# GitHub VSIX Themer
+
+A userscript that applies VS Code color themes and file icons to GitHub.
+
+It reads themes from VSIX packages, so you can use themes from [Open VSX](https://open-vsx.org/) or any direct `.vsix` URL.
+
+## Features
+
+- Install themes from Open VSX search or by pasting an Open VSX / `.vsix` link
+- Applies theme colors to GitHub's light and dark modes
+- Optional "Theme whole page" mode for diffs, buttons, menus, and status colors
+- VS Code-style file icons in file trees and file views
+- Light / Dark / Auto mode selection
+- Export and restore your installed themes as JSON
+- Theme data is stored locally in userscript storage
+
+## Install
+
+1. Install a userscript manager such as [Violentmonkey](https://violentmonkey.github.io/) or Tampermonkey.
+2. Install `github-vsix-themer.user.js` from Greasy Fork or from this repository.
+
+## Usage
+
+1. Open GitHub.
+2. Open your GitHub user menu and click **VSIX Themes**.
+3. Go to `Open VSX` > `Browse` and install a theme or Paste a `.vsix` link.
+4. Select the theme for light mode, dark mode and the icon theme.
+
+## Notes
+
+- This script runs locally in your browser and only changes how GitHub looks for you.
+- Theme packages are fetched from the source you choose (for example Open VSX or a `.vsix` URL).
+- Third-party themes and icons remain subject to their own licenses.
+
+## License
+
+[GPL-3.0-or-later](LICENSE)
