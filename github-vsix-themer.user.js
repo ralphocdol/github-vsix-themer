@@ -517,8 +517,6 @@
     let results = [];
     let lastSlot = effective();
     const busy = new Map();
-    const known = new Map();
-
     const paint = () => {
       root.querySelectorAll('[data-progress]').forEach(node => {
         if (busy.has(node.dataset.progress)) node.textContent = busy.get(node.dataset.progress);
@@ -529,24 +527,6 @@
     };
 
     const chips = kinds => ['Light', 'Dark', 'Icons'].filter(k => kinds.includes(k)).map(k => element('em', { textContent: k }));
-
-    const loadTags = async page => {
-      if (known.has(page)) return;
-      known.set(page, []);
-      try {
-        const info = await request(page.replace('/extension/', '/api/'), 'json');
-        const { contributes = {} } = await request(info.files.manifest, 'json');
-        known.set(page, [
-          ...(contributes.themes || []).map(t => ['vs', 'hc-light'].includes(t.uiTheme) ? 'Light' : 'Dark'),
-          ...(contributes.iconThemes?.length ? ['Icons'] : []),
-        ]);
-        root.querySelectorAll('[data-tags]').forEach(node => {
-          if (node.dataset.tags === page) node.replaceChildren(...chips(known.get(page)));
-        });
-      } catch {
-        known.delete(page);
-      }
-    };
     const newest = new Map();
     let view = GM_getValue('items', []).length ? 'installed' : 'available';
     let note = '';
@@ -633,21 +613,15 @@
       const action = element('button', { type: 'button', textContent: 'Install' });
       action.dataset.progress = action.dataset.lock = owner(page);
       action.onclick = () => run(action, () => install(page));
-      const tags = element('small', {}, ...chips(known.get(page) || []));
-      tags.dataset.tags = page;
       const count = element('small', { title: `${downloads.toLocaleString()} downloads by ${author}` });
       count.innerHTML = '<svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 2v8M4.5 7 8 10.5 11.5 7M3 14h10"/></svg> ';
       count.append(new Intl.NumberFormat('en', { notation: 'compact' }).format(downloads).toLowerCase());
-      const li = element('li', {},
+      return element('li', {},
         iconImg(icon),
         element('span', { textContent: label, title }),
-        tags,
         count,
         openLink(page, label),
         action);
-      li.dataset.page = page;
-      if (!known.has(page)) watcher.observe(li);
-      return li;
     };
 
     const checkUpdate = (key, page) => {
@@ -738,7 +712,6 @@
     const render = () => {
       search.placeholder = tab === 'find' ? 'Search Open VSX' : 'Search installed';
       $('form').hidden = $('a').hidden = tab !== 'find';
-      watcher.disconnect();
       const finding = tab === 'find';
       const count = kind => GM_getValue('items', []).filter(i => (i.type === 'icon' ? 'icon' : i.variant) === kind).length;
       const views = finding
@@ -781,14 +754,6 @@
         .map(row);
       list.replaceChildren(...(rows.length ? rows : [element('li', { textContent: query ? 'No matches' : 'Nothing installed' })]));
     };
-
-    const watcher = new IntersectionObserver(seen => {
-      for (const { isIntersecting, target } of seen) {
-        if (!isIntersecting) continue;
-        watcher.unobserve(target);
-        loadTags(target.dataset.page);
-      }
-    }, { root: list });
 
     let hideToast;
     status = (text, ok = false) => {
