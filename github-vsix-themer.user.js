@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         GitHub VSIX Themer
 // @namespace    https://github.com/ralphocdol/github-vsix-themer
-// @version      1.2.2
+// @version      1.2.3
 // @description  Apply VS Code color themes and file icons from Open VSX or .vsix files to GitHub.
 // @author       Ralph
 // @license      GPL-3.0-or-later
@@ -457,9 +457,10 @@
         dialog{width:min(760px,calc(100vw - 32px));padding:0;border-radius:12px;border:1px solid var(--borderColor-default,#888);background:var(--bgColor-default,#fff);color:var(--fgColor-default,#222);font:16px system-ui,sans-serif;box-shadow:0 12px 32px #0006}
         dialog::backdrop{background:#0006}
         main{display:flex;flex-direction:column;box-sizing:border-box;height:min(720px,85vh);padding:20px}
-        header,form,nav,li,.bar{display:flex;gap:10px;align-items:center}
+        header,form,nav,li,.bar,footer{display:flex;gap:10px;align-items:center}
+        header,form,nav,.bar,footer{flex-wrap:wrap}
         [hidden]{display:none !important}
-        header b{flex:1;font-size:20px}
+        header b{flex:1 1 140px;min-width:0;font-size:20px}
         form,.bar{margin-top:14px}
         input{flex:1;min-width:0}
         input,button{font:inherit;color:inherit;background:var(--bgColor-muted,#eee);border:1px solid var(--borderColor-default,#888);border-radius:6px;padding:7px 14px}
@@ -481,21 +482,22 @@
         .samples img{width:16px;height:16px;object-fit:contain;flex:0 0 16px}
         li small{color:var(--fgColor-muted,#666);white-space:nowrap}
         small svg{vertical-align:-2px}
-        footer{display:flex;gap:10px;align-items:center;margin-top:14px}
-        footer label{flex:1;display:flex;gap:8px;align-items:center}
+        footer{margin-top:14px}
+        footer label{flex:1 1 220px;display:flex;gap:8px;align-items:center;min-width:0}
+        .actions{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
         footer input{flex:none}
         .info{cursor:help;color:var(--fgColor-muted,#666)}
         ul{list-style:none;padding:0;margin:10px 0 0;flex:1;min-height:0;overflow:auto;overscroll-behavior:contain}
-        li{padding:2px 6px;min-height:44px;border-bottom:1px solid var(--borderColor-default,#888)}
+        li{padding:2px 6px;min-height:44px;border-bottom:1px solid var(--borderColor-default,#888);flex-wrap:wrap}
         li:nth-child(even){background:color-mix(in srgb,currentColor 6%,transparent)}
         li:hover{background:color-mix(in srgb,currentColor 12%,transparent)}
         li.active{box-shadow:inset 3px 0 var(--bgColor-accent-emphasis,#0969da)}
-        .pick,.pick[aria-pressed="true"]{flex:1;min-width:0;display:flex;gap:10px;align-items:center;text-align:left;background:none;border:0;color:inherit}
+        .pick,.pick[aria-pressed="true"]{flex:1 1 160px;min-width:0;display:flex;gap:10px;align-items:center;text-align:left;background:none;border:0;color:inherit}
         .remove,.link{display:flex;align-items:center;justify-content:center;width:34px;height:34px;padding:0;background:none;border:0;color:inherit;text-decoration:none;line-height:1;flex:0 0 34px;align-self:center;margin:0;border-radius:0;box-sizing:border-box}
         .remove:hover{color:var(--fgColor-danger,#d1242f)}
         .link{color:var(--fgColor-muted,#666);font-size:18px}
         .link:hover{color:var(--fgColor-accent,#0969da)}
-        li span{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+        li span{flex:1 1 120px;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
         i{width:18px;font-style:normal}
         .logo{width:24px;height:24px;flex:0 0 24px;border-radius:4px;object-fit:contain}
         i.logo{display:block;background:color-mix(in srgb,currentColor 10%,transparent)}
@@ -503,6 +505,14 @@
         .toast.error{border-left-color:var(--fgColor-danger,#d1242f)}
         .toast[hidden]{display:none}
         .toast p{margin:0;white-space:pre-line;overflow-wrap:anywhere}
+        @media (max-width: 560px){
+          main{padding:14px}
+          header{position:relative;justify-content:center}
+          header b{flex-basis:100%;text-align:center;padding:0 40px;box-sizing:border-box}
+          header [data-close]{position:absolute;right:0;top:0}
+          header nav[data-modes]{flex-basis:100%;justify-content:center}
+          footer label{flex-basis:100%}
+        }
       </style>
       <dialog aria-label="VSIX themes"><main>
         <header><b>VSIX themes${version ? ` <small class="version"><em>v${version}</em></small>` : ''}</b><nav data-modes></nav><button class="plain" data-close aria-label="Close">✕</button></header>
@@ -511,7 +521,7 @@
         <ul></ul>
         <div class="bar" data-find hidden><button type="button" data-check hidden>Check for updates</button><a data-browse target="_blank" rel="noopener">Browse on … ↗</a></div>
         <form hidden><input type="url" required aria-label="Theme link" placeholder="Paste an extension page or .vsix link"><button>Install</button></form>
-        <footer><label><input type="checkbox" data-full>Theme whole page<span class="info" title="Also themes diffs, buttons, menus and status colors. Turn it off if parts of GitHub look wrong." aria-label="Also themes diffs, buttons, menus and status colors. Turn it off if parts of GitHub look wrong." role="img" tabindex="0">ⓘ</span></label><button type="button" data-registry>Registry</button><button type="button" data-export>Export</button><button type="button" data-restore>Restore</button><input type="file" accept=".json" hidden></footer>
+        <footer><label><input type="checkbox" data-full>Theme whole page<span class="info" title="Also themes diffs, buttons, menus and status colors. Turn it off if parts of GitHub look wrong." aria-label="Also themes diffs, buttons, menus and status colors. Turn it off if parts of GitHub look wrong." role="img" tabindex="0">ⓘ</span></label><span class="actions"><button type="button" data-registry>Registry</button><button type="button" data-export>Export</button><button type="button" data-restore>Restore</button></span><input type="file" accept=".json" hidden></footer>
       </main><div class="toast" role="alert" hidden><p></p><button type="button" class="plain" aria-label="Dismiss">✕</button></div></dialog>`;
     const $ = selector => root.querySelector(selector);
     const dialog = $('dialog');
