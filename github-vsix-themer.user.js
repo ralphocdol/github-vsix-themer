@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         GitHub VSIX Themer
 // @namespace    https://github.com/ralphocdol/github-vsix-themer
-// @version      1.2.3
+// @version      1.2.4
 // @description  Apply VS Code color themes and file icons from Open VSX or .vsix files to GitHub.
 // @author       Ralph
 // @license      GPL-3.0-or-later
@@ -385,7 +385,7 @@
     const data = GM_getValue(`data:${item.id}`, '');
     const colors = data.swatch || ['bgColor-default', 'fgColor-default', 'fgColor-accent']
       .map(key => String(data).match(new RegExp(`--${key}:([^;!}]+)`))?.[1]);
-    return element('b', { className: 'swatches' }, ...colors.filter(Boolean).map(color => {
+    return element('b', { className: 'vsix-swatches' }, ...colors.filter(Boolean).map(color => {
       const dot = element('em');
       dot.style.background = color;
       return dot;
@@ -412,7 +412,7 @@
       if (srcs.length === 6) break;
     }
     if (!srcs.length) return null;
-    return element('b', { className: 'samples', title: 'Preview icons' }, ...srcs.map(src => element('img', { src, alt: '', loading: 'lazy' })));
+    return element('b', { className: 'vsix-samples', title: 'Preview icons' }, ...srcs.map(src => element('img', { src, alt: '', loading: 'lazy' })));
   }
 
   const trashIcon = '<svg viewBox="0 0 16 16" width="18" height="18" fill="currentColor" aria-hidden="true"><path d="M11 1.75V3h2.25a.75.75 0 0 1 0 1.5H2.75a.75.75 0 0 1 0-1.5H5V1.75C5 .784 5.784 0 6.75 0h2.5C10.216 0 11 .784 11 1.75ZM4.496 6.675l.66 6.6a.25.25 0 0 0 .249.225h5.19a.25.25 0 0 0 .249-.225l.66-6.6a.75.75 0 0 1 1.492.149l-.66 6.6A1.748 1.748 0 0 1 10.595 15h-5.19a1.75 1.75 0 0 1-1.741-1.575l-.66-6.6a.75.75 0 1 1 1.492-.15ZM6.5 1.75V3h3V1.75a.25.25 0 0 0-.25-.25h-2.5a.25.25 0 0 0-.25.25Z"/></svg>';
@@ -457,54 +457,54 @@
         dialog{width:min(760px,calc(100vw - 32px));padding:0;border-radius:12px;border:1px solid var(--borderColor-default,#888);background:var(--bgColor-default,#fff);color:var(--fgColor-default,#222);font:16px system-ui,sans-serif;box-shadow:0 12px 32px #0006}
         dialog::backdrop{background:#0006}
         main{display:flex;flex-direction:column;box-sizing:border-box;height:min(720px,85vh);padding:20px}
-        header,form,nav,li,.bar,footer{display:flex;gap:10px;align-items:center}
-        header,form,nav,.bar,footer{flex-wrap:wrap}
+        header,form,nav,li,.vsix-bar,footer{display:flex;gap:10px;align-items:center}
+        header,form,nav,.vsix-bar,footer{flex-wrap:wrap}
         [hidden]{display:none !important}
         header .vsix-title{flex:1 1 140px;min-width:0;font-size:20px}
-        form,.bar{margin-top:14px}
+        form,.vsix-bar{margin-top:14px}
         input{flex:1;min-width:0}
         input,button{font:inherit;color:inherit;background:var(--bgColor-muted,#eee);border:1px solid var(--borderColor-default,#888);border-radius:6px;padding:7px 14px}
         button{cursor:pointer}
         button[aria-pressed="true"]{background:var(--bgColor-accent-emphasis,#0969da);color:var(--button-primary-fgColor-rest,#fff)}
         nav button{display:inline-flex;gap:8px;align-items:center}
-        .count{font:inherit;font-size:12px;line-height:1;min-width:1.2em;padding:5px 7px;border-radius:999px;background:color-mix(in srgb,currentColor 14%,transparent);color:inherit;text-align:center}
-        .plain{background:none;border:0}
+        .vsix-count{font:inherit;font-size:12px;line-height:1;min-width:1.2em;padding:5px 7px;border-radius:999px;background:color-mix(in srgb,currentColor 14%,transparent);color:inherit;text-align:center}
+        .vsix-plain{background:none;border:0}
         a{color:inherit;background:var(--bgColor-muted,#eee);border:1px solid var(--borderColor-default,#888);border-radius:6px;padding:7px 14px;text-decoration:none;white-space:nowrap;font:inherit}
         main > a{align-self:flex-start;margin-top:10px}
         a[hidden]{display:none}
         form[hidden]{display:none}
         small em{font-style:normal;border:1px solid var(--borderColor-default,#888);border-radius:999px;padding:1px 8px;margin-left:4px}
-        .version{color:var(--fgColor-muted,#666);font-size:12px;font-weight:400;vertical-align:middle}
+        .vsix-version{color:var(--fgColor-muted,#666);font-size:12px;font-weight:400;vertical-align:middle}
         nav[data-views]{margin-top:14px}
-        .swatches{display:flex;gap:4px}
-        .swatches em{width:14px;height:14px;border-radius:50%;border:1px solid var(--borderColor-default,#888)}
-        .samples{display:flex;gap:6px;align-items:center}
-        .samples img{width:16px;height:16px;object-fit:contain;flex:0 0 16px}
+        .vsix-swatches{display:flex;gap:4px}
+        .vsix-swatches em{width:14px;height:14px;border-radius:50%;border:1px solid var(--borderColor-default,#888)}
+        .vsix-samples{display:flex;gap:6px;align-items:center}
+        .vsix-samples img{width:16px;height:16px;object-fit:contain;flex:0 0 16px}
         li small{color:var(--fgColor-muted,#666);white-space:nowrap}
         small svg{vertical-align:-2px}
         footer{margin-top:14px}
         footer label{flex:1 1 220px;display:flex;gap:8px;align-items:center;min-width:0}
         .vsix-actions{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
         footer input{flex:none}
-        .info{cursor:help;color:var(--fgColor-muted,#666)}
+        .vsix-info{cursor:help;color:var(--fgColor-muted,#666)}
         ul{list-style:none;padding:0;margin:10px 0 0;flex:1;min-height:0;overflow:auto;overscroll-behavior:contain}
         li{padding:2px 6px;min-height:44px;border-bottom:1px solid var(--borderColor-default,#888)}
         li:nth-child(even){background:color-mix(in srgb,currentColor 6%,transparent)}
         li:hover{background:color-mix(in srgb,currentColor 12%,transparent)}
-        li.active{box-shadow:inset 3px 0 var(--bgColor-accent-emphasis,#0969da)}
-        .pick,.pick[aria-pressed="true"]{flex:1 1 160px;min-width:0;display:flex;gap:10px;align-items:center;text-align:left;background:none;border:0;color:inherit}
-        .remove,.link{display:flex;align-items:center;justify-content:center;width:34px;height:34px;padding:0;background:none;border:0;color:inherit;text-decoration:none;line-height:1;flex:0 0 34px;align-self:center;margin:0;border-radius:0;box-sizing:border-box}
-        .remove:hover{color:var(--fgColor-danger,#d1242f)}
-        .link{color:var(--fgColor-muted,#666);font-size:18px}
-        .link:hover{color:var(--fgColor-accent,#0969da)}
+        li.vsix-active{box-shadow:inset 3px 0 var(--bgColor-accent-emphasis,#0969da)}
+        .vsix-pick,.vsix-pick[aria-pressed="true"]{flex:1 1 160px;min-width:0;display:flex;gap:10px;align-items:center;text-align:left;background:none;border:0;color:inherit}
+        .vsix-remove,.vsix-link{display:flex;align-items:center;justify-content:center;width:34px;height:34px;padding:0;background:none;border:0;color:inherit;text-decoration:none;line-height:1;flex:0 0 34px;align-self:center;margin:0;border-radius:0;box-sizing:border-box}
+        .vsix-remove:hover{color:var(--fgColor-danger,#d1242f)}
+        .vsix-link{color:var(--fgColor-muted,#666);font-size:18px}
+        .vsix-link:hover{color:var(--fgColor-accent,#0969da)}
         li .vsix-name{flex:1 1 120px;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
         i{width:18px;font-style:normal}
-        .logo{width:24px;height:24px;flex:0 0 24px;border-radius:4px;object-fit:contain}
-        i.logo{display:block;background:color-mix(in srgb,currentColor 10%,transparent)}
-        .toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:1;display:flex;gap:12px;align-items:center;width:max-content;max-width:min(520px,calc(100vw - 32px));box-sizing:border-box;padding:12px 16px;border-radius:8px;border:1px solid var(--borderColor-default,#888);border-left:4px solid var(--fgColor-success,#2da44e);background:var(--overlay-bgColor,#fff);box-shadow:0 8px 24px #0006}
-        .toast.error{border-left-color:var(--fgColor-danger,#d1242f)}
-        .toast[hidden]{display:none}
-        .toast p{margin:0;white-space:pre-line;overflow-wrap:anywhere}
+        .vsix-logo{width:24px;height:24px;flex:0 0 24px;border-radius:4px;object-fit:contain}
+        i.vsix-logo{display:block;background:color-mix(in srgb,currentColor 10%,transparent)}
+        .vsix-toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:1;display:flex;gap:12px;align-items:center;width:max-content;max-width:min(520px,calc(100vw - 32px));box-sizing:border-box;padding:12px 16px;border-radius:8px;border:1px solid var(--borderColor-default,#888);border-left:4px solid var(--fgColor-success,#2da44e);background:var(--overlay-bgColor,#fff);box-shadow:0 8px 24px #0006}
+        .vsix-toast.vsix-error{border-left-color:var(--fgColor-danger,#d1242f)}
+        .vsix-toast[hidden]{display:none}
+        .vsix-toast p{margin:0;white-space:pre-line;overflow-wrap:anywhere}
         @media (max-width: 560px){
           main{padding:14px}
           header{position:relative;justify-content:center}
@@ -519,14 +519,14 @@
         }
       </style>
       <dialog aria-label="VSIX themes"><main>
-        <header><b class="vsix-title">VSIX themes${version ? ` <small class="version"><em>v${version}</em></small>` : ''}</b><nav data-modes></nav><button class="plain" data-close aria-label="Close">✕</button></header>
-        <div class="bar"><nav data-tabs></nav><input type="search" aria-label="Search installed" placeholder="Search installed"></div>
+        <header><b class="vsix-title">VSIX themes${version ? ` <small class="vsix-version"><em>v${version}</em></small>` : ''}</b><nav data-modes></nav><button class="vsix-plain" data-close aria-label="Close">✕</button></header>
+        <div class="vsix-bar"><nav data-tabs></nav><input type="search" aria-label="Search installed" placeholder="Search installed"></div>
         <nav data-views></nav>
         <ul></ul>
-        <div class="bar" data-find hidden><button type="button" data-check hidden>Check for updates</button><a data-browse target="_blank" rel="noopener">Browse on … ↗</a></div>
+        <div class="vsix-bar" data-find hidden><button type="button" data-check hidden>Check for updates</button><a data-browse target="_blank" rel="noopener">Browse on … ↗</a></div>
         <form hidden><input type="url" required aria-label="Theme link" placeholder="Paste an extension page or .vsix link"><button>Install</button></form>
-        <footer><label><input type="checkbox" data-full>Theme whole page<span class="info" title="Also themes diffs, buttons, menus and status colors. Turn it off if parts of GitHub look wrong." aria-label="Also themes diffs, buttons, menus and status colors. Turn it off if parts of GitHub look wrong." role="img" tabindex="0">ⓘ</span></label><span class="vsix-actions"><button type="button" data-registry>Registry</button><button type="button" data-export>Export</button><button type="button" data-restore>Restore</button></span><input type="file" accept=".json" hidden></footer>
-      </main><div class="toast" role="alert" hidden><p></p><button type="button" class="plain" aria-label="Dismiss">✕</button></div></dialog>`;
+        <footer><label><input type="checkbox" data-full>Theme whole page<span class="vsix-info" title="Also themes diffs, buttons, menus and status colors. Turn it off if parts of GitHub look wrong." aria-label="Also themes diffs, buttons, menus and status colors. Turn it off if parts of GitHub look wrong." role="img" tabindex="0">ⓘ</span></label><span class="vsix-actions"><button type="button" data-registry>Registry</button><button type="button" data-export>Export</button><button type="button" data-restore>Restore</button></span><input type="file" accept=".json" hidden></footer>
+      </main><div class="vsix-toast" role="alert" hidden><p></p><button type="button" class="vsix-plain" aria-label="Dismiss">✕</button></div></dialog>`;
     const $ = selector => root.querySelector(selector);
     const dialog = $('dialog');
     const list = $('ul');
@@ -544,12 +544,12 @@
     const choices = (nav, options, current, pick) => nav.replaceChildren(...options.map(([value, text, count]) =>
       element('button', { type: 'button', ariaPressed: String(value === current), onclick: () => pick(value) },
         text,
-        ...(count == null ? [] : [element('b', { className: 'count', textContent: String(count) })]))));
+        ...(count == null ? [] : [element('b', { className: 'vsix-count', textContent: String(count) })]))));
 
     const row = item => {
       const active = GM_getValue(slot(item)) === item.id;
       const toggle = element('button', {
-        type: 'button', className: 'pick', title: item.label, ariaPressed: String(active),
+        type: 'button', className: 'vsix-pick', title: item.label, ariaPressed: String(active),
         onclick: () => {
           clearTimeout(hoverTimer);
           preview = null;
@@ -563,7 +563,7 @@
         element('span', { className: 'vsix-name', textContent: item.label }),
         ...(item.type === 'color' ? [swatches(item)] : item.type === 'icon' ? [iconSamples(item)].filter(Boolean) : []));
       return element('li', {
-        className: active ? 'active' : '',
+        className: active ? 'vsix-active' : '',
         onmouseenter: () => {
           clearTimeout(hoverTimer);
           hoverTimer = setTimeout(() => {
@@ -660,10 +660,10 @@
     };
 
     const iconImg = src => {
-      if (!src) return element('i', { className: 'logo' });
-      const img = element('img', { className: 'logo', alt: '', loading: 'lazy' });
+      if (!src) return element('i', { className: 'vsix-logo' });
+      const img = element('img', { className: 'vsix-logo', alt: '', loading: 'lazy' });
       img.src = src;
-      img.onerror = () => img.replaceWith(element('i', { className: 'logo' }));
+      img.onerror = () => img.replaceWith(element('i', { className: 'vsix-logo' }));
       return img;
     };
 
@@ -672,7 +672,7 @@
       try { host = new URL(page).hostname; } catch {}
       const where = host ? ` on ${host}` : '';
       return element('a', {
-        className: 'link', href: page, target: '_blank', rel: 'noopener',
+        className: 'vsix-link', href: page, target: '_blank', rel: 'noopener',
         title: `Open ${label}${where}`, ariaLabel: `Open ${label}${where}`, textContent: '↗',
       });
     };
@@ -745,7 +745,7 @@
         node.onclick = () => run(node, task);
         return node;
       };
-      const uninstall = control({ className: 'remove', title: 'Uninstall', ariaLabel: `Uninstall ${label}` }, async () => {
+      const uninstall = control({ className: 'vsix-remove', title: 'Uninstall', ariaLabel: `Uninstall ${label}` }, async () => {
         if (!confirm(`Uninstall ${label}?`)) return render();
         removeItems(items);
         apply();
@@ -764,7 +764,7 @@
         ...(latest && version && latest !== version
           ? [control({ className: 'vsix-update', textContent: `Update to ${latest}` }, () => install(page, false))]
           : []),
-        control({ textContent: '↻', className: 'remove vsix-reinstall', title: 'Reinstall', ariaLabel: `Reinstall ${label}` }, () => install(link, false)),
+        control({ textContent: '↻', className: 'vsix-remove vsix-reinstall', title: 'Reinstall', ariaLabel: `Reinstall ${label}` }, () => install(link, false)),
         uninstall);
     };
 
@@ -848,14 +848,14 @@
 
     let hideToast;
     status = (text, ok = false) => {
-      const toast = $('.toast');
+      const toast = $('.vsix-toast');
       clearTimeout(hideToast);
       toast.hidden = !text;
-      toast.classList.toggle('error', !ok);
+      toast.classList.toggle('vsix-error', !ok);
       toast.querySelector('p').textContent = text;
       if (ok) hideToast = setTimeout(() => { toast.hidden = true; }, 3000);
     };
-    $('.toast button').onclick = () => status('');
+    $('.vsix-toast button').onclick = () => status('');
     list.onscroll = fill;
     search.oninput = () => {
       latest++;
