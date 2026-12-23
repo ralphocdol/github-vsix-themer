@@ -1,5 +1,7 @@
 # GitHub VSIX Themer
 
+[GitHub](https://github.com/ralphocdol/github-vsix-themer) | [Greasy Fork](https://greasyfork.org/en/scripts/612553-github-vsix-themer)
+
 A userscript that applies VS Code color themes and file icons to GitHub.
 
 It reads themes from VSIX packages, so you can use themes from [Open VSX](https://open-vsx.org/) (or a compatible mirror) or any direct `.vsix` URL.
