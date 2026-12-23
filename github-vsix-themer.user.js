@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         GitHub VSIX Themer
 // @namespace    https://github.com/ralphocdol/github-vsix-themer
-// @version      1.2.0
+// @version      1.2.1
 // @description  Apply VS Code color themes and file icons from Open VSX or .vsix files to GitHub.
 // @author       Ralph
 // @license      GPL-3.0-or-later
@@ -11,6 +11,7 @@
 // @grant        GM_setValue
 // @grant        GM_deleteValue
 // @grant        GM_xmlhttpRequest
+// @grant        GM_info
 // @connect      open-vsx.org
 // @connect      *
 // @inject-into  content
@@ -19,6 +20,7 @@
 (() => {
   'use strict';
 
+  const version = globalThis.GM_info?.script?.version || '';
   const style = document.createElement('style');
   document.documentElement.append(style);
   let icons = null;
@@ -470,6 +472,7 @@
         a[hidden]{display:none}
         form[hidden]{display:none}
         small em{font-style:normal;border:1px solid var(--borderColor-default,#888);border-radius:999px;padding:1px 8px;margin-left:4px}
+        .version{color:var(--fgColor-muted,#666);font-size:12px;font-weight:400;vertical-align:middle}
         nav[data-views]{margin-top:14px}
         .swatches{display:flex;gap:4px}
         .swatches em{width:14px;height:14px;border-radius:50%;border:1px solid var(--borderColor-default,#888)}
@@ -501,7 +504,7 @@
         .toast p{margin:0;white-space:pre-line;overflow-wrap:anywhere}
       </style>
       <dialog aria-label="VSIX themes"><main>
-        <header><b>VSIX themes</b><nav data-modes></nav><button class="plain" data-close aria-label="Close">✕</button></header>
+        <header><b>VSIX themes${version ? ` <small class="version"><em>v${version}</em></small>` : ''}</b><nav data-modes></nav><button class="plain" data-close aria-label="Close">✕</button></header>
         <div class="bar"><nav data-tabs></nav><input type="search" aria-label="Search installed" placeholder="Search installed"></div>
         <nav data-views hidden></nav>
         <ul></ul>
@@ -918,6 +921,21 @@
     if (!texts.length) return;
     texts[0].textContent = 'VSIX themes';
     texts.slice(1).forEach(node => { node.textContent = ''; });
+    if (version) {
+      const pill = document.createElement('span');
+      pill.className = 'Label Label--secondary';
+      pill.textContent = `v${version}`;
+      pill.style.marginLeft = 'auto';
+      pill.style.color = 'var(--fgColor-default)';
+      pill.style.borderColor = 'var(--fgColor-default)';
+      const label = texts[0].parentElement;
+      if (label) {
+        label.style.display = 'flex';
+        label.style.alignItems = 'center';
+        label.style.flex = '1';
+        label.append(pill);
+      }
+    }
     const svg = entry.querySelector('svg');
     if (svg) {
       svg.setAttribute('viewBox', '0 0 16 16');
