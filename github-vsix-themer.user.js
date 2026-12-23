@@ -201,7 +201,7 @@
     GM_setValue('items', GM_getValue('items', []).filter(i => !ids.has(i.id)));
   }
 
-  async function importVsix(input, activate = true, progress = () => {}) {
+  async function importVsix(input, activate = false, progress = () => {}) {
     const source = new URL(input.trim()).href;
     const owned = new Set(ownedBy(source).map(i => i.id));
     status('');
