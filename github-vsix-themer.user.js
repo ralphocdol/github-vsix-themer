@@ -1,9 +1,9 @@
 // ==UserScript==
 // @name         GitHub VSIX Themer
 // @namespace    https://github.com/ralphocdol/github-vsix-themer
-// @version      1.0.0
+// @version      1.1.0
 // @description  Apply VS Code color themes and file icons from Open VSX or .vsix files to GitHub.
-// @author       Ralph Ocdol
+// @author       Ralph
 // @license      GPL-3.0-or-later
 // @match        https://github.com/*
 // @require      https://cdn.jsdelivr.net/npm/fflate@0.8.2/umd/index.js
@@ -36,11 +36,19 @@
     });
   });
 
+  const registry = () => {
+    try { return new URL(GM_getValue('registry', 'https://open-vsx.org')).origin; }
+    catch { return 'https://open-vsx.org'; }
+  };
+  const registryHost = () => new URL(registry()).hostname;
+
   async function vsixInfo(input) {
     const url = new URL(input.trim());
-    const m = url.hostname === 'open-vsx.org' && url.pathname.match(/^\/extension\/([^/]+)\/([^/]+)(?:\/([^/]+))?/);
-    if (!m) return { download: url.href };
-    const info = await request(`https://open-vsx.org/api/${m.slice(1).filter(Boolean).join('/')}`, 'json');
+    const m = url.pathname.match(/^\/extension\/([^/]+)\/([^/]+)(?:\/([^/]+))?/);
+    const base = registry();
+    if (!m || (url.hostname !== new URL(base).hostname && url.hostname !== 'open-vsx.org')) return { download: url.href };
+    const apiBase = url.hostname === new URL(base).hostname ? base : url.origin;
+    const info = await request(`${apiBase}/api/${m.slice(1).filter(Boolean).join('/')}`, 'json');
     return { download: info.files.download, icon: info.files?.icon, timestamp: info.timestamp, verified: info.verified };
   }
 
@@ -181,9 +189,9 @@
     return { images, dark: variant({}), light: variant(theme.light || {}) };
   }
 
-  const basePage = source => source.replace(/^(https:\/\/open-vsx\.org\/extension\/[^/?#]+\/[^/?#]+).*$/i, '$1');
+  const basePage = source => source.replace(/^(https?:\/\/[^/?#]+\/extension\/[^/?#]+\/[^/?#]+).*$/i, '$1');
   const owner = source => basePage(source).toLowerCase();
-  const extensionPage = e => `https://open-vsx.org/extension/${e.namespace}/${e.name}`;
+  const extensionPage = e => `${registry()}/extension/${e.namespace}/${e.name}`;
   const fullDate = timestamp => {
     if (!timestamp) return '';
     const date = new Date(timestamp);
@@ -191,7 +199,7 @@
   };
   const ownedBy = source => GM_getValue('items', []).filter(i => i.source
     ? owner(i.source) === owner(source)
-    : owner(source).startsWith('https://open-vsx.org/extension/')
+    : owner(source).startsWith(`${registry()}/extension/`)
       && i.id.toLowerCase().startsWith(`${owner(source).split('/').slice(-2).join('.')}:`));
 
   function removeItems(doomed) {
@@ -209,8 +217,8 @@
     status('');
     const meta = await vsixInfo(source);
     if (meta.verified === false && !owned.size) {
-      const name = source.replace(/^https:\/\/open-vsx\.org\/extension\//, '') || 'This extension';
-      if (!confirm(`${name} is not verified on Open VSX.\n\nInstall it anyway?`)) throw new Error('Install cancelled');
+      const name = source.replace(/^https?:\/\/[^/?#]+\/extension\//, '') || 'This extension';
+      if (!confirm(`${name} is not verified on ${registryHost()}.\n\nInstall it anyway?`)) throw new Error('Install cancelled');
     }
     const buffer = await request(meta.download, 'arraybuffer', e => {
       if (e.lengthComputable) progress(`Installing… ${Math.round(e.loaded / e.total * 100)}%`);
@@ -410,7 +418,7 @@
       app: 'github-vsix-themer',
       items,
       data: Object.fromEntries(items.map(i => [i.id, GM_getValue(`data:${i.id}`)])),
-      settings: Object.fromEntries(['mode', 'full', 'icon', 'color-light', 'color-dark']
+      settings: Object.fromEntries(['mode', 'full', 'icon', 'color-light', 'color-dark', 'registry']
         .map(key => [key, GM_getValue(key)]).filter(([, value]) => value !== undefined)),
     };
     const url = URL.createObjectURL(new Blob([JSON.stringify(backup)], { type: 'application/json' }));
@@ -494,9 +502,9 @@
         <div class="bar"><nav data-tabs></nav><input type="search" aria-label="Search installed" placeholder="Search installed"></div>
         <nav data-views hidden></nav>
         <ul></ul>
-        <form hidden><input type="url" required aria-label="Theme link" placeholder="Paste an Open VSX or .vsix link"><button>Install</button></form>
-        <a href="https://open-vsx.org/search?category=Themes" target="_blank" rel="noopener" hidden>Browse on open-vsx.org ↗</a>
-        <footer><label><input type="checkbox" data-full>Theme whole page<span class="info" title="Also themes diffs, buttons, menus and status colors. Turn it off if parts of GitHub look wrong." aria-label="Also themes diffs, buttons, menus and status colors. Turn it off if parts of GitHub look wrong." role="img" tabindex="0">ⓘ</span></label><button type="button" data-export>Export</button><button type="button" data-restore>Restore</button><input type="file" accept=".json" hidden></footer>
+        <form hidden><input type="url" required aria-label="Theme link" placeholder="Paste an extension page or .vsix link"><button>Install</button></form>
+        <a data-browse target="_blank" rel="noopener" hidden></a>
+        <footer><label><input type="checkbox" data-full>Theme whole page<span class="info" title="Also themes diffs, buttons, menus and status colors. Turn it off if parts of GitHub look wrong." aria-label="Also themes diffs, buttons, menus and status colors. Turn it off if parts of GitHub look wrong." role="img" tabindex="0">ⓘ</span></label><button type="button" data-registry>Registry</button><button type="button" data-export>Export</button><button type="button" data-restore>Restore</button><input type="file" accept=".json" hidden></footer>
       </main><div class="toast" role="alert" hidden><p></p><button type="button" class="plain" aria-label="Dismiss">✕</button></div></dialog>`;
     const $ = selector => root.querySelector(selector);
     const dialog = $('dialog');
@@ -557,7 +565,7 @@
         render();
       }
       try {
-        const data = await request(`https://open-vsx.org/api/-/search?category=Themes&size=30&offset=${results.length}&sortBy=${search.value ? 'relevance' : 'downloadCount'}&query=${encodeURIComponent(search.value)}`, 'json');
+        const data = await request(`${registry()}/api/-/search?category=Themes&size=30&offset=${results.length}&sortBy=${search.value ? 'relevance' : 'downloadCount'}&query=${encodeURIComponent(search.value)}`, 'json');
         if (ticket !== latest) return;
         const seen = new Set(results.map(extensionPage));
         const added = data.extensions.filter(e => !seen.has(extensionPage(e)));
@@ -616,10 +624,15 @@
       return img;
     };
 
-    const openLink = (page, label) => element('a', {
-      className: 'link', href: page, target: '_blank', rel: 'noopener',
-      title: `Open ${label} on Open VSX`, ariaLabel: `Open ${label} on Open VSX`, textContent: '↗',
-    });
+    const openLink = (page, label) => {
+      let host = '';
+      try { host = new URL(page).hostname; } catch {}
+      const where = host ? ` on ${host}` : '';
+      return element('a', {
+        className: 'link', href: page, target: '_blank', rel: 'noopener',
+        title: `Open ${label}${where}`, ariaLabel: `Open ${label}${where}`, textContent: '↗',
+      });
+    };
 
     const entry = (label, downloads, author, title, page, icon, timestamp) => {
       const action = element('button', { type: 'button', textContent: 'Install' });
@@ -666,7 +679,7 @@
       const [publisher, ...rest] = id.split(':')[0].split('.');
       const link = source || extensionPage({ namespace: publisher, name: rest.join('.') });
       const page = basePage(link);
-      const latest = page.startsWith('https://open-vsx.org/extension/') ? checkUpdate(owner(link), page) : null;
+      const latest = /^https?:\/\/[^/?#]+\/extension\//.test(page) ? checkUpdate(owner(link), page) : null;
       const control = (props, task) => {
         const node = element('button', { type: 'button', ...props });
         node.dataset.lock = owner(link);
@@ -722,8 +735,13 @@
     };
 
     const render = () => {
-      search.placeholder = tab === 'find' ? 'Search Open VSX' : 'Search installed';
-      $('form').hidden = $('a').hidden = tab !== 'find';
+      const host = registryHost();
+      $('[data-registry]').title = registry();
+      const browse = $('[data-browse]');
+      browse.href = `${registry()}/search?category=Themes`;
+      browse.textContent = `Browse on ${host} ↗`;
+      search.placeholder = tab === 'find' ? `Search ${host}` : 'Search installed';
+      $('form').hidden = browse.hidden = tab !== 'find';
       const finding = tab === 'find';
       const count = kind => GM_getValue('items', []).filter(i => (i.type === 'icon' ? 'icon' : i.variant) === kind).length;
       const views = finding
@@ -744,7 +762,7 @@
         apply();
         render();
       });
-      choices($('[data-tabs]'), [['themes', 'Themes'], ['find', 'Open VSX']], finding ? 'find' : 'themes', value => {
+      choices($('[data-tabs]'), [['themes', 'Themes'], ['find', host]], finding ? 'find' : 'themes', value => {
         tab = value === 'find' ? 'find' : lastSlot;
         search.value = '';
         clearTimeout(timer);
@@ -789,6 +807,24 @@
       apply();
     };
     const picker = $('input[type="file"]');
+    $('[data-registry]').onclick = () => {
+      const value = prompt('Open VSX-compatible registry URL', registry());
+      if (value == null) return;
+      try {
+        const url = new URL(value.trim());
+        if (!/^https?:$/.test(url.protocol)) throw new Error();
+        GM_setValue('registry', url.origin);
+        results = [];
+        total = 0;
+        note = '';
+        newest.clear();
+        render();
+        if (tab === 'find') find();
+        status(`Registry set to ${url.origin}`, true);
+      } catch {
+        status('Enter a valid http(s) registry URL');
+      }
+    };
     $('[data-export]').onclick = exportBackup;
     $('[data-restore]').onclick = () => picker.click();
     picker.onchange = async () => {
