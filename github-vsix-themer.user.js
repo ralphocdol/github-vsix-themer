@@ -164,7 +164,7 @@
       '--diffBlob-hunkNum-bgColor-rest': mix(accent, 25),
     };
     const rule = set => `:root,[data-color-mode],[data-light-theme],[data-dark-theme]{${Object.entries(set).filter(([, v]) => v).map(([k, v]) => `${k}:${v}!important`).join(';')}}`;
-    return { base: rule(vars), extra: rule(extra), swatch: [bg, fg, accent] };
+    return { base: rule(vars), extra: rule(extra), swatch: [bg, fg, accent, green, red] };
   }
 
   function dataUri(bytes, path) {
@@ -394,13 +394,20 @@
 
   function swatches(item) {
     const data = GM_getValue(`data:${item.id}`, '');
-    const colors = data.swatch || ['bgColor-default', 'fgColor-default', 'fgColor-accent']
-      .map(key => String(data).match(new RegExp(`--${key}:([^;!}]+)`))?.[1]);
-    return element('b', { className: 'vsix-swatches' }, ...colors.filter(Boolean).map(color => {
+    const keys = ['bgColor-default', 'fgColor-default', 'fgColor-accent', 'fgColor-success', 'fgColor-danger'];
+    const css = typeof data === 'string' ? data : `${data.base || ''}${data.extra || ''}`;
+    const colors = data.swatch?.length >= keys.length ? data.swatch
+      : keys.map(key => css.match(new RegExp(`--${key}:([^;!}]+)`))?.[1]);
+    const [bg, ...dots] = colors.filter(Boolean);
+    const box = element('b', { className: 'vsix-swatches' });
+    if (bg) box.style.background = bg;
+    if (dots[0]) box.style.color = dots[0];
+    box.append(...dots.map(color => {
       const dot = element('em');
       dot.style.background = color;
       return dot;
     }));
+    return box;
   }
 
   function iconSamples(item) {
@@ -499,8 +506,8 @@
         small em{font-style:normal;border:1px solid var(--borderColor-default,#888);border-radius:999px;padding:1px 8px;margin-left:4px}
         .vsix-version{color:var(--fgColor-muted,#666);font-size:12px;font-weight:400;vertical-align:middle}
         nav[data-views]{margin-top:14px}
-        .vsix-swatches{display:flex;gap:4px}
-        .vsix-swatches em{width:14px;height:14px;border-radius:50%;border:1px solid var(--borderColor-default,#888)}
+        .vsix-swatches{display:flex;gap:4px;align-items:center;padding:6px 8px;border-radius:999px;border:1px solid color-mix(in srgb,currentColor 40%,transparent)}
+        .vsix-swatches em{width:12px;height:12px;border-radius:50%;border:1px solid currentColor}
         .vsix-samples{display:flex;gap:6px;align-items:center}
         .vsix-samples img{width:16px;height:16px;object-fit:contain;flex:0 0 16px}
         li small{color:var(--fgColor-muted,#666);white-space:nowrap}
