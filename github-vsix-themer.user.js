@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         GitHub VSIX Themer
 // @namespace    https://github.com/ralphocdol/github-vsix-themer
-// @version      1.4.0
+// @version      1.4.1
 // @description  Apply VS Code color themes and file icons to GitHub from Open VSX or .vsix files.
 // @author       Ralph
 // @license      GPL-3.0-or-later
@@ -163,7 +163,10 @@
       '--diffBlob-hunkLine-bgColor': mix(accent, 12),
       '--diffBlob-hunkNum-bgColor-rest': mix(accent, 25),
     };
-    const rule = set => `:root,[data-color-mode],[data-light-theme],[data-dark-theme]{${Object.entries(set).filter(([, v]) => v).map(([k, v]) => `${k}:${v}!important`).join(';')}}`;
+    const rule = set => `:root,[data-color-mode],[data-light-theme],[data-dark-theme]{${Object.entries(set)
+      .filter(([, v]) => v)
+      .map(([k, v]) => `${k}:${v}!important`)
+      .join(';')}}`;
     return { base: rule(vars), extra: rule(extra), swatch: [bg, fg, accent, green, red] };
   }
 
@@ -439,7 +442,9 @@
     return element('b', { className: 'vsix-samples', title: 'Preview icons' }, ...srcs.map(src => element('img', { src, alt: '', loading: 'lazy' })));
   }
 
+  // SVG icons from GitHub Octicons (MIT), copyright GitHub, Inc.
   const trashIcon = '<svg viewBox="0 0 16 16" width="18" height="18" fill="currentColor" aria-hidden="true"><path d="M11 1.75V3h2.25a.75.75 0 0 1 0 1.5H2.75a.75.75 0 0 1 0-1.5H5V1.75C5 .784 5.784 0 6.75 0h2.5C10.216 0 11 .784 11 1.75ZM4.496 6.675l.66 6.6a.25.25 0 0 0 .249.225h5.19a.25.25 0 0 0 .249-.225l.66-6.6a.75.75 0 0 1 1.492.149l-.66 6.6A1.748 1.748 0 0 1 10.595 15h-5.19a1.75 1.75 0 0 1-1.741-1.575l-.66-6.6a.75.75 0 1 1 1.492-.15ZM6.5 1.75V3h3V1.75a.25.25 0 0 0-.25-.25h-2.5a.25.25 0 0 0-.25.25Z"/></svg>';
+  const downloadIcon = '<svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 2v8M4.5 7 8 10.5 11.5 7M3 14h10"/></svg>';
 
   function exportBackup() {
     const items = GM_getValue('items', []);
@@ -1013,7 +1018,7 @@
       action.dataset.progress = action.dataset.lock = owner(page);
       action.onclick = () => run(action, () => install(page));
       const count = element('small', { title: `${downloads.toLocaleString()} downloads by ${author}${timestamp ? `\nUpdated ${fullDate(timestamp)}` : ''}` });
-      count.innerHTML = '<svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 2v8M4.5 7 8 10.5 11.5 7M3 14h10"/></svg> ';
+      count.innerHTML = downloadIcon;
       count.append(new Intl.NumberFormat('en', { notation: 'compact' }).format(downloads).toLowerCase());
       return element('li', {},
         iconImg(icon),
