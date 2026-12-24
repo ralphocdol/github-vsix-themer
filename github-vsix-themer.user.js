@@ -1,8 +1,8 @@
 // ==UserScript==
 // @name         GitHub VSIX Themer
 // @namespace    https://github.com/ralphocdol/github-vsix-themer
-// @version      1.3.0
-// @description  Apply VS Code color themes and file icons from Open VSX or .vsix files to GitHub.
+// @version      1.3.1
+// @description  Apply VS Code color themes and file icons to GitHub from Open VSX or .vsix files.
 // @author       Ralph
 // @license      GPL-3.0-or-later
 // @match        https://github.com/*
@@ -744,7 +744,7 @@
           let changed = false;
           for (const item of items) {
             if (item.source && owner(item.source) === key) {
-              if (item.icon) { delete item.icon; changed = true; }
+              if (icon && item.icon) { delete item.icon; changed = true; }
               if (info.timestamp && item.timestamp !== info.timestamp) { item.timestamp = info.timestamp; changed = true; }
             }
           }
@@ -887,7 +887,7 @@
     $('.vsix-toast button').onclick = () => status('');
     list.onscroll = fill;
     search.oninput = () => {
-      latest++;
+      if (view === 'available') latest++;
       clearTimeout(timer);
       if (tab === 'find' && view === 'available') timer = setTimeout(() => find(), 400);
       else render();
