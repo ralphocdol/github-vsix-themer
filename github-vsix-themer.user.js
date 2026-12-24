@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         GitHub VSIX Themer
 // @namespace    https://github.com/ralphocdol/github-vsix-themer
-// @version      1.3.1
+// @version      1.4.0
 // @description  Apply VS Code color themes and file icons to GitHub from Open VSX or .vsix files.
 // @author       Ralph
 // @license      GPL-3.0-or-later
@@ -351,7 +351,13 @@
       if (root.getAttribute(key) !== value) root.setAttribute(key, value);
     }
     const link = document.querySelector(`link[data-color-theme="${current}"]`);
-    if (link?.dataset.href && !link.getAttribute('href')) link.href = link.dataset.href;
+    if (link?.dataset.href && !link.getAttribute('href') && !document.querySelector(`link[data-vsix-theme="${current}"]`)) {
+      const own = document.createElement('link');
+      own.rel = 'stylesheet';
+      own.href = link.dataset.href;
+      own.dataset.vsixTheme = current;
+      root.append(own);
+    }
     if (!style.isConnected) root.append(style);
   }
 
