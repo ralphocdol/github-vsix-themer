@@ -1,11 +1,12 @@
 // ==UserScript==
 // @name         GitHub VSIX Themer
 // @namespace    https://github.com/ralphocdol/github-vsix-themer
-// @version      2.0.1
+// @version      2.1.0
 // @description  Apply VS Code color themes and file icons to GitHub from Open VSX or .vsix files.
 // @author       Ralph
 // @license      GPL-3.0-or-later
 // @match        https://github.com/*
+// @match        https://gist.github.com/*
 // @require      https://cdn.jsdelivr.net/npm/fflate@0.8.2/umd/index.js
 // @grant        GM_registerMenuCommand
 // @grant        GM_getValue
@@ -102,6 +103,9 @@
     const dim = pick('descriptionForeground', 'editorLineNumber.foreground') || fg;
     const accent = pick('textLink.foreground', 'focusBorder', 'button.background');
     const border = pick('panel.border', 'sideBar.border', 'editorGroup.border', 'contrastBorder') || muted;
+    const header = ['titleBar.activeBackground', 'titleBar.activeForeground'].every(key => colors[key]);
+    const primary = colors['button.background'] && colors['button.foreground'];
+    const secondary = colors['button.secondaryBackground'] && colors['button.secondaryForeground'];
     const vars = {
       '--bgColor-default': bg,
       '--bgColor-muted': muted,
@@ -113,11 +117,14 @@
       '--bgColor-accent-emphasis': pick('button.background') || accent,
       '--borderColor-default': border,
       '--borderColor-muted': border,
-      '--header-bgColor': pick('titleBar.activeBackground', 'activityBar.background') || muted,
-      '--headerBg': pick('titleBar.activeBackground', 'activityBar.background') || muted,
-      '--button-default-bgColor-rest': pick('button.secondaryBackground') || muted,
-      '--button-primary-bgColor-rest': pick('button.background'),
-      '--button-primary-fgColor-rest': pick('button.foreground'),
+      '--header-fgColor-default': header ? colors['titleBar.activeForeground'] : fg,
+      '--header-fgColor-logo': header ? colors['titleBar.activeForeground'] : fg,
+      '--button-default-bgColor-rest': secondary ? colors['button.secondaryBackground'] : muted,
+      '--button-default-fgColor-rest': secondary ? colors['button.secondaryForeground'] : fg,
+      '--button-primary-bgColor-rest': primary ? colors['button.background'] : undefined,
+      '--button-primary-fgColor-rest': primary ? colors['button.foreground'] : undefined,
+      '--button-primary-bgColor-hover': primary ? pick('button.hoverBackground', 'button.background') : undefined,
+      '--fgColor-onEmphasis': primary ? colors['button.foreground'] : undefined,
       '--underlineNav-borderColor-active': pick('tab.activeBorderTop', 'tab.activeBorder') || accent,
       '--color-prettylights-syntax-comment': token('comment'),
       '--color-prettylights-syntax-constant': token('constant.numeric', 'constant'),
@@ -135,7 +142,6 @@
     const hover = pick('list.hoverBackground') || mix(fg, 10);
     const extra = {
       '--fgColor-link': accent,
-      '--fgColor-onEmphasis': pick('button.foreground'),
       '--fgColor-success': green,
       '--fgColor-danger': red,
       '--fgColor-attention': yellow,
@@ -146,10 +152,8 @@
       '--bgColor-neutral-muted': mix(fg, 12),
       '--borderColor-accent-emphasis': accent,
       '--overlay-borderColor': border,
-      '--button-default-fgColor-rest': pick('button.secondaryForeground') || fg,
       '--button-default-borderColor-rest': border,
       '--button-default-bgColor-hover': hover,
-      '--button-primary-bgColor-hover': pick('button.hoverBackground', 'button.background'),
       '--control-bgColor-rest': pick('input.background') || muted,
       '--control-bgColor-hover': hover,
       '--control-transparent-bgColor-hover': hover,
@@ -378,7 +382,10 @@
     const icon = preview?.icon !== undefined ? preview.icon : GM_getValue('icon');
     const stored = (color && GM_getValue(`data:${color}`)) || '';
     const css = typeof stored === 'string' ? stored : stored.base + (GM_getValue('full', true) ? stored.extra : '');
-    style.textContent = `:root{color-scheme:${eff}}${css}`;
+    const gistHeader = css && location.hostname === 'gist.github.com'
+      ? '.Header{background-color:var(--bgColor-muted)!important}.Header .Header-link,.Header .Header-button{color:var(--fgColor-default)!important}'
+      : '';
+    style.textContent = `:root{color-scheme:${eff}}${css}${gistHeader}`;
     const data = icon && GM_getValue(`data:${icon}`);
     icons = data ? (data.dark ? data : { images: data.images, dark: data, light: data }) : null;
     enforce();
@@ -1564,7 +1571,45 @@
     if (tab === 'find') find();
   }
 
+  function addVersionPill(label) {
+    if (!version || !label) return;
+    const pill = document.createElement('span');
+    pill.className = 'Label Label--secondary';
+    pill.textContent = `v${version}`;
+    pill.style.marginLeft = 'auto';
+    pill.style.color = 'var(--fgColor-default)';
+    pill.style.borderColor = 'var(--fgColor-default)';
+    label.style.display = 'flex';
+    label.style.alignItems = 'center';
+    label.style.flex = '1';
+    label.append(pill);
+  }
+
+  function addGistEntry() {
+    if (document.querySelector('[data-vsix-entry]')) return;
+    const profile = [...document.querySelectorAll('[role="menu"] a.ActionListContent')]
+      .find(a => a.textContent.trim() === 'Your GitHub profile')?.closest('li');
+    if (!profile) return;
+    const entry = profile.cloneNode(true);
+    entry.dataset.vsixEntry = '';
+    entry.removeAttribute('data-targets');
+    const link = entry.querySelector('a');
+    for (const name of ['id', 'href', 'data-analytics-event']) link.removeAttribute(name);
+    link.tabIndex = -1;
+    link.style.cursor = 'pointer';
+    const label = link.querySelector('.ActionListItem-label');
+    label.textContent = 'VSIX themes';
+    addVersionPill(label);
+    link.onclick = event => {
+      event.preventDefault();
+      entry.closest('[popover]')?.hidePopover();
+      openPanel();
+    };
+    profile.after(entry);
+  }
+
   function addMenuEntry() {
+    if (location.hostname === 'gist.github.com') return addGistEntry();
     if (document.querySelector('[data-vsix-entry]')) return;
     const link = document.querySelector('[role="dialog"] a[href="/settings/profile"], [role="dialog"] a[href="/settings"], dialog a[href="/settings/profile"], dialog a[href="/settings"]');
     const item = link?.closest('li');
@@ -1580,21 +1625,7 @@
     if (!texts.length) return;
     texts[0].textContent = 'VSIX themes';
     texts.slice(1).forEach(node => { node.textContent = ''; });
-    if (version) {
-      const pill = document.createElement('span');
-      pill.className = 'Label Label--secondary';
-      pill.textContent = `v${version}`;
-      pill.style.marginLeft = 'auto';
-      pill.style.color = 'var(--fgColor-default)';
-      pill.style.borderColor = 'var(--fgColor-default)';
-      const label = texts[0].parentElement;
-      if (label) {
-        label.style.display = 'flex';
-        label.style.alignItems = 'center';
-        label.style.flex = '1';
-        label.append(pill);
-      }
-    }
+    addVersionPill(texts[0].parentElement);
     const svg = entry.querySelector('svg');
     if (svg) {
       svg.setAttribute('viewBox', '0 0 16 16');
