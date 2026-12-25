@@ -447,6 +447,7 @@
   const downloadIcon = '<svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 2v8M4.5 7 8 10.5 11.5 7M3 14h10"/></svg>';
 
   function exportBackup() {
+    if (!confirm('Export your themes and settings as a backup file?')) return;
     const items = GM_getValue('items', []);
     const icons = {};
     const clean = items.map(item => {
