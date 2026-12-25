@@ -225,21 +225,29 @@
     }
   }
 
+  const readBytes = file => new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(Uint8Array.from(atob(reader.result.split(',')[1]), c => c.charCodeAt(0)));
+    reader.onerror = () => reject(reader.error);
+    reader.readAsDataURL(file);
+  });
+
   async function importVsix(input, activate = false, progress = () => {}) {
-    const source = new URL(input.trim()).href;
+    const local = input instanceof File;
+    const source = local ? `file:${input.name}` : new URL(input.trim()).href;
     const owned = new Set(ownedBy(source).map(i => i.id));
     status('');
-    const meta = await vsixInfo(source);
+    const meta = local ? {} : await vsixInfo(source);
     if (meta.verified === false && !owned.size) {
       const name = source.replace(/^https?:\/\/[^/?#]+\/extension\//, '') || 'This extension';
       if (!confirm(`${name} is not verified on ${registryHost()}.\n\nInstall it anyway?`)) throw new Error('Install cancelled');
     }
-    const buffer = await request(meta.download, 'arraybuffer', e => {
+    const bytes = local ? await readBytes(input) : new Uint8Array(await request(meta.download, 'arraybuffer', e => {
       if (e.lengthComputable) progress(`Installing… ${Math.round(e.loaded / e.total * 100)}%`);
-    });
+    }));
     if (activate) progress('Applying…');
     await new Promise(resolve => setTimeout(resolve, 50));
-    const zip = fflate.unzipSync(new Uint8Array(buffer));
+    const zip = fflate.unzipSync(bytes);
     const pkg = readJson(zip, 'extension/package.json');
     const nls = zip['extension/package.nls.json'] ? readJson(zip, 'extension/package.nls.json') : {};
     const name = s => {
@@ -732,6 +740,10 @@
         .vsix-plain svg {
           display: block;
         }
+        .vsix-plain[data-close] {
+          padding-left: 0;
+          padding-right: 0;
+        }
         a {
           color: inherit;
           background: var(--bgColor-muted, #eee);
@@ -1066,8 +1078,10 @@
               <a data-browse target="_blank" rel="noopener">Browse on … ↗</a>
             </div>
             <form hidden>
-              <input type="url" required aria-label="Theme link" placeholder="Paste an extension page or .vsix link">
+              <input type="url" required aria-label="Theme link">
               <button>Install</button>
+              <button type="button" data-upload>Upload</button>
+              <input type="file" accept=".vsix" data-upload-file hidden>
             </form>
             <div class="vsix-footer-main">
               <label>
@@ -1083,7 +1097,7 @@
                 <button type="button" data-export>Export</button>
                 <button type="button" data-restore>Restore</button>
               </span>
-              <input type="file" accept=".json" hidden>
+              <input type="file" accept=".json" data-restore-file hidden>
             </div>
           </footer>
         </main>
@@ -1224,7 +1238,7 @@
     };
 
     const install = async (link, activate) => {
-      const key = owner(new URL(link.trim()).href);
+      const key = owner(typeof link === 'string' ? new URL(link.trim()).href : `file:${link.name}`);
       if (busy.has(key)) return;
       const progress = text => {
         busy.set(key, text);
@@ -1320,6 +1334,7 @@
       const [publisher, ...rest] = id.split(':')[0].split('.');
       const link = source || extensionPage({ namespace: publisher, name: rest.join('.') });
       const page = basePage(link);
+      const local = source?.startsWith('file:');
       const latest = /^https?:\/\/[^/?#]+\/extension\//.test(page) ? checkUpdate(owner(link), page) : null;
       const control = (props, task) => {
         const node = element('button', { type: 'button', ...props });
@@ -1342,11 +1357,11 @@
         element('span', { className: 'vsix-name', textContent: label, title: items.map(i => i.label).join('\n') }),
         element('small', {}, ...chips(items.map(i => i.type === 'icon' ? 'Icons' : i.variant === 'light' ? 'Light' : 'Dark'))),
         detail,
-        openLink(page, label),
+        ...(local ? [] : [openLink(page, label)]),
         ...(latest && version && latest !== version
           ? [control({ className: 'vsix-update', textContent: `Update to ${latest}` }, () => install(page, false))]
           : []),
-        control({ textContent: '↻', className: 'vsix-remove vsix-reinstall', title: 'Reinstall', ariaLabel: `Reinstall ${label}` }, () => install(link, false)),
+        ...(local ? [] : [control({ textContent: '↻', className: 'vsix-remove vsix-reinstall', title: 'Reinstall', ariaLabel: `Reinstall ${label}` }, () => install(link, false))]),
         uninstall);
     };
 
@@ -1381,6 +1396,7 @@
       browse.href = `${REGISTRY}/search?category=Themes`;
       browse.textContent = `Browse on ${host} ↗`;
       search.placeholder = tab === 'find' ? `Search on ${host}` : 'Search installed themes';
+      $('form input').placeholder = `Paste an ${host} extension page or GitHub .vsix link`;
       const finding = tab === 'find';
       $('[data-find]').hidden = !finding;
       $('form').hidden = !finding;
@@ -1462,7 +1478,7 @@
       GM_setValue('full', event.target.checked);
       apply();
     };
-    const picker = $('input[type="file"]');
+    const picker = $('[data-restore-file]');
     $('[data-check]').onclick = () => {
       const store = GM_getValue('checks', {});
       for (const items of grouped().values()) {
@@ -1473,6 +1489,21 @@
       GM_setValue('checks', store);
       render();
       status('Checking for updates…', true);
+    };
+    const upload = $('[data-upload-file]');
+    $('[data-upload]').onclick = () => upload.click();
+    upload.onchange = async () => {
+      const file = upload.files[0];
+      upload.value = '';
+      if (!file) return;
+      const button = $('[data-upload]');
+      button.disabled = true;
+      try {
+        await install(file);
+      } catch (e) {
+        status(e.message);
+      }
+      button.disabled = false;
     };
     $('[data-export]').onclick = exportBackup;
     $('[data-restore]').onclick = () => picker.click();

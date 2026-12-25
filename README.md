@@ -15,7 +15,7 @@ It reads themes from VSIX packages, so you can use themes from [Open VSX](https:
 
 ## Features
 
-- Install themes from Open VSX search or by pasting an extension / `.vsix` link
+- Install themes from Open VSX search, by pasting an extension / `.vsix` link, or by uploading a local `.vsix` file
 - Applies theme colors to GitHub's light and dark modes
 - Optional "Theme whole page" mode for diffs, buttons, menus, and status colors
 - VS Code-style file icons in file trees and file views
@@ -32,7 +32,7 @@ It reads themes from VSIX packages, so you can use themes from [Open VSX](https:
 
 1. Open GitHub.
 2. Open your GitHub user menu and click **VSIX Themes**.
-3. Go to the Library tab > `Browse` and install a theme, or paste an extension / `.vsix` link.
+3. Go to the Library tab > `Browse` and install a theme, or use the form to paste an extension / `.vsix` link or **Upload** a local `.vsix` file.
 4. Select the theme for light mode, dark mode and the icon theme.
 
 ## Notes
