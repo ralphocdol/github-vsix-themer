@@ -554,7 +554,7 @@
           flex: 1;
           min-width: 0;
         }
-        input, button {
+        input, button, select {
           font: inherit;
           color: inherit;
           background: var(--bgColor-muted, #eee);
@@ -562,8 +562,88 @@
           border-radius: 6px;
           padding: 7px 14px;
         }
-        button {
+        button, select {
           cursor: pointer;
+        }
+        .vsix-mode {
+          position: relative;
+          color: var(--fgColor-muted, #666);
+        }
+        .vsix-mode-trigger {
+          list-style: none;
+          display: inline-flex;
+          gap: 8px;
+          align-items: center;
+          padding: 5px 12px;
+          border: 1px solid var(--borderColor-default, #888);
+          border-radius: 6px;
+          background: var(--bgColor-muted, #eee);
+          color: var(--fgColor-default, #222);
+          cursor: pointer;
+          user-select: none;
+          white-space: nowrap;
+        }
+        .vsix-mode-trigger::-webkit-details-marker {
+          display: none;
+        }
+        .vsix-mode[open] > .vsix-mode-trigger {
+          background: var(--bgColor-accent-emphasis, #0969da);
+          color: var(--button-primary-fgColor-rest, #fff);
+          border-color: var(--bgColor-accent-emphasis, #0969da);
+        }
+        .vsix-mode-value {
+          font-weight: 600;
+        }
+        .vsix-caret {
+          opacity: .8;
+          flex: 0 0 auto;
+        }
+        .vsix-menu {
+          position: absolute;
+          top: calc(100% + 8px);
+          right: 0;
+          z-index: 2;
+          min-width: 240px;
+          padding: 8px 0;
+          margin: 0;
+          border: 1px solid var(--borderColor-default, #888);
+          border-radius: 12px;
+          background: var(--overlay-bgColor, #fff);
+          box-shadow: 0 8px 24px #0005;
+        }
+        .vsix-menu-item {
+          width: 100%;
+          display: flex;
+          gap: 8px;
+          align-items: flex-start;
+          padding: 8px 16px;
+          border: 0;
+          border-radius: 0;
+          background: none;
+          text-align: left;
+        }
+        .vsix-menu-item:hover {
+          background: color-mix(in srgb, currentColor 8%, transparent);
+        }
+        .vsix-check {
+          width: 16px;
+          height: 16px;
+          margin-top: 2px;
+          flex: 0 0 16px;
+          visibility: hidden;
+        }
+        .vsix-menu-item[aria-checked="true"] .vsix-check {
+          visibility: visible;
+        }
+        .vsix-menu-text {
+          display: flex;
+          flex-direction: column;
+          gap: 2px;
+          min-width: 0;
+        }
+        .vsix-menu-text small {
+          color: var(--fgColor-muted, #666);
+          font-size: 12px;
         }
         button[aria-pressed="true"] {
           background: var(--bgColor-accent-emphasis, #0969da);
@@ -854,10 +934,23 @@
             right: 0;
             top: 0;
           }
-          header nav[data-modes],
+          header .vsix-mode,
           header nav[data-views] {
             flex-basis: 100%;
             justify-content: center;
+          }
+          .vsix-mode {
+            width: 100%;
+          }
+          .vsix-mode-trigger {
+            width: 100%;
+            justify-content: center;
+            box-sizing: border-box;
+          }
+          .vsix-menu {
+            left: 0;
+            right: 0;
+            min-width: 0;
           }
           header .vsix-bar {
             flex-basis: 100%;
@@ -884,7 +977,29 @@
           <header>
             <div class="vsix-header-top">
               <b class="vsix-title">VSIX themes${version ? ` <small class="vsix-version"><em>v${version}</em></small>` : ''}</b>
-              <nav data-modes></nav>
+              <details class="vsix-mode" data-modes>
+                <summary class="vsix-mode-trigger" aria-haspopup="menu">
+                  <span class="vsix-mode-value" data-mode-value>Sync with system</span>
+                  <svg class="vsix-caret" width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="m4.427 7.427 3.396 3.396a.25.25 0 0 0 .354 0l3.396-3.396A.25.25 0 0 0 11.396 7H4.604a.25.25 0 0 0-.177.427Z"/></svg>
+                </summary>
+                <div class="vsix-menu" role="menu" aria-label="Theme mode">
+                  <button type="button" class="vsix-menu-item" role="menuitemradio" aria-checked="false" data-mode="auto">
+                    <svg class="vsix-check" width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M13.78 4.22a.75.75 0 0 1 0 1.06l-7.25 7.25a.75.75 0 0 1-1.06 0L2.22 9.28a.751.751 0 0 1 .018-1.042.751.751 0 0 1 1.042-.018L6 10.94l6.72-6.72a.75.75 0 0 1 1.06 0Z"/></svg>
+                    <span class="vsix-menu-text">
+                      <span>Sync with system</span>
+                      <small>Follow your OS appearance</small>
+                    </span>
+                  </button>
+                  <button type="button" class="vsix-menu-item" role="menuitemradio" aria-checked="false" data-mode="light">
+                    <svg class="vsix-check" width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M13.78 4.22a.75.75 0 0 1 0 1.06l-7.25 7.25a.75.75 0 0 1-1.06 0L2.22 9.28a.751.751 0 0 1 .018-1.042.751.751 0 0 1 1.042-.018L6 10.94l6.72-6.72a.75.75 0 0 1 1.06 0Z"/></svg>
+                    <span class="vsix-menu-text"><span>Light</span></span>
+                  </button>
+                  <button type="button" class="vsix-menu-item" role="menuitemradio" aria-checked="false" data-mode="dark">
+                    <svg class="vsix-check" width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M13.78 4.22a.75.75 0 0 1 0 1.06l-7.25 7.25a.75.75 0 0 1-1.06 0L2.22 9.28a.751.751 0 0 1 .018-1.042.751.751 0 0 1 1.042-.018L6 10.94l6.72-6.72a.75.75 0 0 1 1.06 0Z"/></svg>
+                    <span class="vsix-menu-text"><span>Dark</span></span>
+                  </button>
+                </div>
+              </details>
               <button class="vsix-plain" data-close aria-label="Close">✕</button>
             </div>
             <div class="vsix-bar">
@@ -930,6 +1045,19 @@
     const dialog = $('dialog');
     const list = $('ul');
     const search = $('input[type="search"]');
+    dialog.addEventListener('click', e => {
+      const menu = $('[data-modes]');
+      if (menu?.open && !menu.contains(e.target)) menu.open = false;
+    });
+    dialog.addEventListener('keydown', e => {
+      if (e.key !== 'Escape') return;
+      const menu = $('[data-modes]');
+      if (!menu?.open) return;
+      e.preventDefault();
+      e.stopPropagation();
+      menu.open = false;
+      menu.querySelector('summary')?.focus();
+    });
     let tab = GM_getValue('items', []).length ? effective() : 'find';
     let hoverTimer;
     const endPreview = (restore) => {
@@ -1220,14 +1348,25 @@
         }
       });
       $('[data-full]').checked = GM_getValue('full', true);
-      choices($('[data-modes]'), [['auto', 'Auto'], ['light', 'Light'], ['dark', 'Dark']], mode, value => {
-        mode = value;
-        GM_setValue('mode', value);
-        lastSlot = effective();
-        if (tab !== 'find') tab = lastSlot;
-        apply();
-        render();
+      const modeMenu = $('[data-modes]');
+      const modeLabel = { auto: 'Sync with system', light: 'Light', dark: 'Dark' }[mode] || 'Sync with system';
+      $('[data-mode-value]').textContent = modeLabel;
+      modeMenu.querySelectorAll('[data-mode]').forEach(btn => {
+        const on = btn.dataset.mode === mode;
+        btn.setAttribute('aria-checked', String(on));
+        btn.onclick = () => {
+          mode = btn.dataset.mode;
+          GM_setValue('mode', mode);
+          lastSlot = effective();
+          if (tab !== 'find') tab = lastSlot;
+          modeMenu.open = false;
+          apply();
+          render();
+        };
       });
+      modeMenu.ontoggle = () => {
+        if (modeMenu.open) modeMenu.querySelector(`[data-mode="${mode}"]`)?.focus();
+      };
       choices($('[data-tabs]'), [['themes', 'Themes'], ['find', 'Store']], finding ? 'find' : 'themes', value => {
         tab = value === 'find' ? 'find' : lastSlot;
         search.value = '';
