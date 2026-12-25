@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         GitHub VSIX Themer
 // @namespace    https://github.com/ralphocdol/github-vsix-themer
-// @version      1.5.1
+// @version      1.5.2
 // @description  Apply VS Code color themes and file icons to GitHub from Open VSX or .vsix files.
 // @author       Ralph
 // @license      GPL-3.0-or-later
@@ -725,6 +725,12 @@
         .vsix-plain {
           background: none;
           border: 0;
+          display: inline-flex;
+          align-items: center;
+          justify-content: center;
+        }
+        .vsix-plain svg {
+          display: block;
         }
         a {
           color: inherit;
@@ -831,8 +837,14 @@
           padding: 0;
         }
         .vsix-info {
+          display: inline-flex;
+          align-items: center;
+          flex: none;
           cursor: help;
           color: var(--fgColor-muted, #666);
+        }
+        .vsix-info svg {
+          display: block;
         }
         ul {
           list-style: none;
@@ -1034,7 +1046,9 @@
                   </button>
                 </div>
               </details>
-              <button class="vsix-plain" data-close aria-label="Close">✕</button>
+              <button class="vsix-plain" data-close aria-label="Close">
+                <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M3.72 3.72a.75.75 0 0 1 1.06 0L8 6.94l3.22-3.22a.749.749 0 0 1 1.275.326.749.749 0 0 1-.215.734L9.06 8l3.22 3.22a.749.749 0 0 1-.326 1.275.749.749 0 0 1-.734-.215L8 9.06l-3.22 3.22a.751.751 0 0 1-1.042-.018.751.751 0 0 1-.018-1.042L6.94 8 3.72 4.78a.75.75 0 0 1 0-1.06Z"/></svg>
+              </button>
             </div>
             <div class="vsix-bar">
               <nav data-tabs></nav>
@@ -1061,7 +1075,9 @@
                   class="vsix-info"
                   title="Also themes diffs, buttons, menus and status colors. Turn it off if parts of GitHub look wrong."
                   aria-label="Also themes diffs, buttons, menus and status colors. Turn it off if parts of GitHub look wrong."
-                  role="img" tabindex="0">ⓘ</span>
+                  role="img" tabindex="0">
+                    <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M0 8a8 8 0 1 1 16 0A8 8 0 0 1 0 8Zm8-6.5a6.5 6.5 0 1 0 0 13 6.5 6.5 0 0 0 0-13ZM6.5 7.75A.75.75 0 0 1 7.25 7h1a.75.75 0 0 1 .75.75v2.75h.25a.75.75 0 0 1 0 1.5h-2a.75.75 0 0 1 0-1.5h.25v-2h-.25a.75.75 0 0 1-.75-.75ZM8 6a1 1 0 1 1 0-2 1 1 0 0 1 0 2Z"/></svg>
+                  </span>
               </label>
               <span class="vsix-actions">
                 <button type="button" data-registry>Registry</button>
@@ -1074,7 +1090,7 @@
         </main>
         <div class="vsix-toast" role="alert" hidden>
           <p></p>
-          <button type="button" class="vsix-plain" aria-label="Dismiss">✕</button>
+          <button type="button" class="vsix-plain" aria-label="Dismiss"><svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M3.72 3.72a.75.75 0 0 1 1.06 0L8 6.94l3.22-3.22a.749.749 0 0 1 1.275.326.749.749 0 0 1-.215.734L9.06 8l3.22 3.22a.749.749 0 0 1-.326 1.275.749.749 0 0 1-.734-.215L8 9.06l-3.22 3.22a.751.751 0 0 1-1.042-.018.751.751 0 0 1-.018-1.042L6.94 8 3.72 4.78a.75.75 0 0 1 0-1.06Z"/></svg></button>
         </div>
       </dialog>
     `;
