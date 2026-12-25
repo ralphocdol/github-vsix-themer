@@ -14,12 +14,18 @@
 // @grant        GM_xmlhttpRequest
 // @grant        GM_info
 // @connect      open-vsx.org
-// @connect      *
+// @connect      github.com
+// @connect      release-assets.githubusercontent.com
+// @connect      objects.githubusercontent.com
+// @connect      raw.githubusercontent.com
+// @connect      openvsx.eclipsecontent.org
 // @inject-into  content
 // ==/UserScript==
 
 (() => {
   'use strict';
+
+  const REGISTRY = 'https://open-vsx.org';
 
   const version = globalThis.GM_info?.script?.version || '';
   const style = document.createElement('style');
@@ -41,19 +47,13 @@
     });
   });
 
-  const registry = () => {
-    try { return new URL(GM_getValue('registry', 'https://open-vsx.org')).origin; }
-    catch { return 'https://open-vsx.org'; }
-  };
-  const registryHost = () => new URL(registry()).hostname;
+  const registryHost = () => new URL(REGISTRY).hostname;
 
   async function vsixInfo(input) {
     const url = new URL(input.trim());
     const m = url.pathname.match(/^\/extension\/([^/]+)\/([^/]+)(?:\/([^/]+))?/);
-    const base = registry();
-    if (!m || (url.hostname !== new URL(base).hostname && url.hostname !== 'open-vsx.org')) return { download: url.href };
-    const apiBase = url.hostname === new URL(base).hostname ? base : url.origin;
-    const info = await request(`${apiBase}/api/${m.slice(1).filter(Boolean).join('/')}`, 'json');
+    if (!m) return { download: url.href };
+    const info = await request(`${url.origin}/api/${m.slice(1).filter(Boolean).join('/')}`, 'json');
     return { download: info.files.download, icon: info.files?.icon, timestamp: info.timestamp, verified: info.verified };
   }
 
@@ -199,7 +199,7 @@
 
   const basePage = source => source.replace(/^(https?:\/\/[^/?#]+\/extension\/[^/?#]+\/[^/?#]+).*$/i, '$1');
   const owner = source => basePage(source).toLowerCase();
-  const extensionPage = e => `${registry()}/extension/${e.namespace}/${e.name}`;
+  const extensionPage = e => `${REGISTRY}/extension/${e.namespace}/${e.name}`;
   const iconKey = source => `icon:${owner(source)}`;
   const sourceIcon = (source, fallback) => (source ? GM_getValue(iconKey(source), fallback) : fallback) || undefined;
   const fullDate = timestamp => {
@@ -209,7 +209,7 @@
   };
   const ownedBy = source => GM_getValue('items', []).filter(i => i.source
     ? owner(i.source) === owner(source)
-    : owner(source).startsWith(`${registry()}/extension/`)
+    : owner(source).startsWith(`${REGISTRY}/extension/`)
       && i.id.toLowerCase().startsWith(`${owner(source).split('/').slice(-2).join('.')}:`));
 
   function removeItems(doomed) {
@@ -462,7 +462,7 @@
       items: clean,
       ...(Object.keys(icons).length ? { icons } : {}),
       data: Object.fromEntries(items.map(i => [i.id, GM_getValue(`data:${i.id}`)])),
-      settings: Object.fromEntries(['mode', 'full', 'icon', 'color-light', 'color-dark', 'registry']
+      settings: Object.fromEntries(['mode', 'full', 'icon', 'color-light', 'color-dark']
         .map(key => [key, GM_getValue(key)]).filter(([, value]) => value !== undefined)),
     };
     const url = URL.createObjectURL(new Blob([JSON.stringify(backup)], { type: 'application/json' }));
@@ -1080,7 +1080,6 @@
                   </span>
               </label>
               <span class="vsix-actions">
-                <button type="button" data-registry>Registry</button>
                 <button type="button" data-export>Export</button>
                 <button type="button" data-restore>Restore</button>
               </span>
@@ -1190,7 +1189,7 @@
         render();
       }
       try {
-        const data = await request(`${registry()}/api/-/search?category=Themes&size=30&offset=${results.length}&sortBy=${search.value ? 'relevance' : 'downloadCount'}&query=${encodeURIComponent(search.value)}`, 'json');
+        const data = await request(`${REGISTRY}/api/-/search?category=Themes&size=30&offset=${results.length}&sortBy=${search.value ? 'relevance' : 'downloadCount'}&query=${encodeURIComponent(search.value)}`, 'json');
         if (ticket !== latest) return;
         const seen = new Set(results.map(extensionPage));
         const added = data.extensions.filter(e => !seen.has(extensionPage(e)));
@@ -1378,9 +1377,8 @@
 
     const render = () => {
       const host = registryHost();
-      $('[data-registry]').title = registry();
       const browse = $('[data-browse]');
-      browse.href = `${registry()}/search?category=Themes`;
+      browse.href = `${REGISTRY}/search?category=Themes`;
       browse.textContent = `Browse on ${host} ↗`;
       search.placeholder = tab === 'find' ? `Search on ${host}` : 'Search installed themes';
       const finding = tab === 'find';
@@ -1465,25 +1463,6 @@
       apply();
     };
     const picker = $('input[type="file"]');
-    $('[data-registry]').onclick = () => {
-      const value = prompt('Open VSX-compatible registry URL', registry());
-      if (value == null) return;
-      try {
-        const url = new URL(value.trim());
-        if (!/^https?:$/.test(url.protocol)) throw new Error();
-        GM_setValue('registry', url.origin);
-        results = [];
-        total = 0;
-        note = '';
-        newest.clear();
-        GM_setValue('checks', {});
-        render();
-        if (tab === 'find') find();
-        status(`Registry set to ${url.origin}`, true);
-      } catch {
-        status('Enter a valid http(s) registry URL');
-      }
-    };
     $('[data-check]').onclick = () => {
       const store = GM_getValue('checks', {});
       for (const items of grouped().values()) {
