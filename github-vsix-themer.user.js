@@ -513,15 +513,23 @@
           flex-direction: column;
           box-sizing: border-box;
           height: min(720px, 85vh);
-          padding: 20px;
         }
-        header, form, nav, li, .vsix-bar, footer {
+        header, .vsix-header-top, form, nav, li, .vsix-bar, footer {
           display: flex;
           gap: 10px;
           align-items: center;
         }
-        header, form, nav, .vsix-bar, footer {
+        header {
+          flex-direction: column;
+          align-items: stretch;
+          background: var(--bgColor-inset);
+          padding: 20px 20px 0;
+        }
+        .vsix-header-top, form, nav, .vsix-bar, footer {
           flex-wrap: wrap;
+        }
+        .vsix-header-top {
+          width: 100%;
         }
         [hidden] {
           display: none !important;
@@ -533,6 +541,14 @@
         }
         form, .vsix-bar {
           margin-top: 14px;
+          padding: 0 20px;
+        }
+        header .vsix-bar {
+          margin-top: 0;
+          padding: 0;
+        }
+        header nav[data-views] {
+          margin-top: 0;
         }
         input {
           flex: 1;
@@ -557,6 +573,29 @@
           display: inline-flex;
           gap: 8px;
           align-items: center;
+        }
+        nav[data-views] {
+          gap: 0;
+          border-bottom: 1px solid var(--borderColor-muted, var(--borderColor-default, #888));
+        }
+        nav[data-views] button {
+          padding: 8px 16px;
+          background: none;
+          border: 0;
+          border-bottom: 2px solid transparent;
+          border-radius: 6px 6px 0 0;
+          margin-bottom: -1px;
+          color: var(--fgColor-default, #222);
+        }
+        nav[data-views] button:hover {
+          background: var(--bgColor-neutral-muted, #0001);
+          border-bottom-color: var(--borderColor-neutral-muted, #8888);
+        }
+        nav[data-views] button[aria-pressed="true"] {
+          background: none;
+          color: var(--fgColor-default, #222);
+          font-weight: 600;
+          border-bottom-color: var(--underlineNav-borderColor-active, #fd8c73);
         }
         .vsix-count {
           font: inherit;
@@ -606,9 +645,6 @@
           font-weight: 400;
           vertical-align: middle;
         }
-        nav[data-views] {
-          margin-top: 14px;
-        }
         .vsix-swatches {
           display: flex;
           gap: 4px;
@@ -643,6 +679,16 @@
         }
         footer {
           margin-top: 14px;
+          padding: 0 20px 20px;
+          flex-direction: column;
+          align-items: stretch;
+        }
+        footer .vsix-footer-main {
+          display: flex;
+          gap: 10px;
+          align-items: center;
+          flex-wrap: wrap;
+          width: 100%;
         }
         footer label {
           flex: 1 1 220px;
@@ -657,8 +703,18 @@
           align-items: center;
           flex-wrap: wrap;
         }
-        footer input {
+        footer input[type="checkbox"],
+        footer input[type="file"] {
           flex: none;
+        }
+        footer input[type="file"] {
+          display: none;
+        }
+        footer .vsix-bar,
+        footer form {
+          width: 100%;
+          margin-top: 0;
+          padding: 0;
         }
         .vsix-info {
           cursor: help;
@@ -666,7 +722,7 @@
         }
         ul {
           list-style: none;
-          padding: 0;
+          padding: 0 20px;
           margin: 10px 0 0;
           flex: 1;
           min-height: 0;
@@ -779,10 +835,11 @@
           overflow-wrap: anywhere;
         }
         @media (max-width: 560px) {
-          main {
-            padding: 14px;
-          }
           header {
+            padding: 14px 14px 0;
+            align-items: stretch;
+          }
+          .vsix-header-top {
             position: relative;
             justify-content: center;
           }
@@ -797,9 +854,13 @@
             right: 0;
             top: 0;
           }
-          header nav[data-modes] {
+          header nav[data-modes],
+          header nav[data-views] {
             flex-basis: 100%;
             justify-content: center;
+          }
+          header .vsix-bar {
+            flex-basis: 100%;
           }
           footer label {
             flex-basis: 100%;
@@ -821,38 +882,42 @@
       <dialog aria-label="VSIX themes">
         <main>
           <header>
-            <b class="vsix-title">VSIX themes${version ? ` <small class="vsix-version"><em>v${version}</em></small>` : ''}</b>
-            <nav data-modes></nav>
-            <button class="vsix-plain" data-close aria-label="Close">✕</button>
+            <div class="vsix-header-top">
+              <b class="vsix-title">VSIX themes${version ? ` <small class="vsix-version"><em>v${version}</em></small>` : ''}</b>
+              <nav data-modes></nav>
+              <button class="vsix-plain" data-close aria-label="Close">✕</button>
+            </div>
+            <div class="vsix-bar">
+              <nav data-tabs></nav>
+              <input type="search" aria-label="Search installed" placeholder="Search installed">
+            </div>
+            <nav data-views></nav>
           </header>
-          <div class="vsix-bar">
-            <nav data-tabs></nav>
-            <input type="search" aria-label="Search installed" placeholder="Search installed">
-          </div>
-          <nav data-views></nav>
           <ul></ul>
-          <div class="vsix-bar" data-find hidden>
-            <button type="button" data-check hidden>Check for updates</button>
-            <a data-browse target="_blank" rel="noopener">Browse on … ↗</a>
-          </div>
-          <form hidden>
-            <input type="url" required aria-label="Theme link" placeholder="Paste an extension page or .vsix link">
-            <button>Install</button>
-          </form>
           <footer>
-            <label>
-              <input type="checkbox" data-full>Theme whole page<span
-                class="vsix-info"
-                title="Also themes diffs, buttons, menus and status colors. Turn it off if parts of GitHub look wrong."
-                aria-label="Also themes diffs, buttons, menus and status colors. Turn it off if parts of GitHub look wrong."
-                role="img" tabindex="0">ⓘ</span>
-            </label>
-            <span class="vsix-actions">
-              <button type="button" data-registry>Registry</button>
-              <button type="button" data-export>Export</button>
-              <button type="button" data-restore>Restore</button>
-            </span>
-            <input type="file" accept=".json" hidden>
+            <div class="vsix-bar" data-find hidden>
+              <button type="button" data-check hidden>Check for updates</button>
+              <a data-browse target="_blank" rel="noopener">Browse on … ↗</a>
+            </div>
+            <form hidden>
+              <input type="url" required aria-label="Theme link" placeholder="Paste an extension page or .vsix link">
+              <button>Install</button>
+            </form>
+            <div class="vsix-footer-main">
+              <label>
+                <input type="checkbox" data-full>Theme whole page<span
+                  class="vsix-info"
+                  title="Also themes diffs, buttons, menus and status colors. Turn it off if parts of GitHub look wrong."
+                  aria-label="Also themes diffs, buttons, menus and status colors. Turn it off if parts of GitHub look wrong."
+                  role="img" tabindex="0">ⓘ</span>
+              </label>
+              <span class="vsix-actions">
+                <button type="button" data-registry>Registry</button>
+                <button type="button" data-export>Export</button>
+                <button type="button" data-restore>Restore</button>
+              </span>
+              <input type="file" accept=".json" hidden>
+            </div>
           </footer>
         </main>
         <div class="vsix-toast" role="alert" hidden>
