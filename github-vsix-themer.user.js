@@ -562,6 +562,39 @@
           border-radius: 6px;
           padding: 7px 14px;
         }
+        .vsix-search {
+          flex: 1 1 220px;
+          min-width: 0;
+          display: flex;
+          align-items: center;
+          gap: 8px;
+          padding: 0 12px;
+          border: 1px solid var(--borderColor-default, #888);
+          border-radius: 6px;
+          background: var(--bgColor-default, #fff);
+          color: var(--fgColor-muted, #666);
+        }
+        .vsix-search:focus-within {
+          border-color: var(--borderColor-accent-emphasis, #0969da);
+          box-shadow: 0 0 0 3px color-mix(in srgb, var(--borderColor-accent-emphasis, #0969da) 30%, transparent);
+          color: var(--fgColor-default, #222);
+        }
+        .vsix-search input {
+          width: 100%;
+          min-width: 0;
+          padding: 7px 0;
+          border: 0;
+          border-radius: 0;
+          background: transparent;
+          box-shadow: none;
+          outline: none;
+        }
+        .vsix-search input::placeholder {
+          color: var(--fgColor-muted, #666);
+        }
+        .vsix-search svg {
+          flex: 0 0 auto;
+        }
         button, select {
           cursor: pointer;
         }
@@ -1004,7 +1037,10 @@
             </div>
             <div class="vsix-bar">
               <nav data-tabs></nav>
-              <input type="search" aria-label="Search installed" placeholder="Search installed">
+              <label class="vsix-search">
+                <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M10.68 11.74a6 6 0 0 1-7.922-8.982 6 6 0 0 1 8.982 7.922l3.04 3.04a.749.749 0 0 1-.326 1.275.749.749 0 0 1-.734-.215ZM11.5 7a4.499 4.499 0 1 0-8.997 0A4.499 4.499 0 0 0 11.5 7Z"/></svg>
+                <input type="search" aria-label="Search installed" placeholder="Search installed">
+              </label>
             </div>
             <nav data-views></nav>
           </header>
@@ -1329,7 +1365,7 @@
       const browse = $('[data-browse]');
       browse.href = `${registry()}/search?category=Themes`;
       browse.textContent = `Browse on ${host} ↗`;
-      search.placeholder = tab === 'find' ? `Search ${host}` : 'Search installed';
+      search.placeholder = tab === 'find' ? `Search on ${host}` : 'Search installed themes';
       const finding = tab === 'find';
       $('[data-find]').hidden = !finding;
       $('form').hidden = !finding;
@@ -1367,7 +1403,7 @@
       modeMenu.ontoggle = () => {
         if (modeMenu.open) modeMenu.querySelector(`[data-mode="${mode}"]`)?.focus();
       };
-      choices($('[data-tabs]'), [['themes', 'Themes'], ['find', 'Store']], finding ? 'find' : 'themes', value => {
+      choices($('[data-tabs]'), [['themes', 'Themes'], ['find', 'Library']], finding ? 'find' : 'themes', value => {
         tab = value === 'find' ? 'find' : lastSlot;
         search.value = '';
         clearTimeout(timer);
