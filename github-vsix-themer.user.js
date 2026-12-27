@@ -616,7 +616,7 @@
         }
         .vsix-mode {
           position: relative;
-          color: var(--fgColor-muted, #666);
+          color: var(--fgColor-default, #666);
         }
         .vsix-mode-trigger {
           list-style: none;
@@ -671,9 +671,21 @@
           border-radius: 0;
           background: none;
           text-align: left;
+          font-size: var(--text-body-size-medium,.875rem);
+          font-weight: var(--base-text-weight-normal,400);
         }
         .vsix-menu-item:hover {
           background: color-mix(in srgb, currentColor 8%, transparent);
+        }
+        .vsix-menu-link {
+          color: inherit;
+          text-decoration: none;
+          align-items: center;
+          justify-content: space-between;
+        }
+        .vsix-menu-meta {
+          color: var(--fgColor-muted, #666);
+          font-size: 12px;
         }
         .vsix-check {
           width: 16px;
@@ -708,6 +720,39 @@
           margin: 8px 0;
           background: var(--borderColor-muted, var(--borderColor-default, #888));
         }
+        .vsix-mode-row {
+          align-items: center;
+          justify-content: space-between;
+          gap: 12px;
+        }
+        .vsix-mode-group {
+          display: inline-flex;
+          gap: 4px;
+          align-items: center;
+        }
+        .vsix-mode-icon {
+          width: 28px;
+          height: 28px;
+          padding: 0;
+          display: inline-flex;
+          align-items: center;
+          justify-content: center;
+          border: 1px solid transparent;
+          border-radius: var(--borderRadius-medium,.375rem);
+          background: none;
+          color: var(--fgColor-muted, #666);
+        }
+        .vsix-mode-icon:hover {
+          background: color-mix(in srgb, currentColor 8%, transparent);
+          color: var(--fgColor-default, #222);
+        }
+        .vsix-mode-icon[aria-pressed="true"] {
+          background: var(--bgColor-accent-muted, #ddf4ff);
+          color: var(--fgColor-accent, #0969da);
+        }
+        .vsix-mode-icon svg {
+          display: block;
+        }
         button[aria-pressed="true"] {
           background: var(--bgColor-accent-emphasis, #0969da);
           color: var(--button-primary-fgColor-rest, #fff);
@@ -729,6 +774,7 @@
           border-radius: 6px 6px 0 0;
           margin-bottom: -1px;
           color: var(--fgColor-default, #222);
+          font-size: var(--text-body-size-medium,.875rem);
         }
         nav[data-views] button:hover {
           background: var(--bgColor-neutral-muted, #0001);
@@ -773,7 +819,7 @@
           cursor: pointer;
           list-style: none;
           border: 1px solid var(--borderColor-default, #888);
-          border-radius: 6px;
+          border-radius: var(--borderRadius-medium,.375rem);
           background: var(--bgColor-muted, #eee);
         }
         .vsix-icon-trigger::-webkit-details-marker {
@@ -1023,37 +1069,25 @@
             position: relative;
             justify-content: center;
           }
-          header .vsix-title {
-            flex-basis: 100%;
-            text-align: center;
-            padding: 0 40px;
-            box-sizing: border-box;
-          }
           header [data-close] {
             position: absolute;
             right: 0;
             top: 0;
           }
-          header .vsix-mode,
-          header nav[data-views] {
-            flex-basis: 100%;
-            justify-content: center;
+          header .vsix-settings {
+            position: absolute;
+            right: 30px;
+            top: 0;
           }
-          .vsix-mode {
-            width: 100%;
-          }
-          .vsix-mode-trigger {
-            width: 100%;
-            justify-content: center;
-            box-sizing: border-box;
-          }
-          .vsix-menu {
-            left: 0;
-            right: 0;
-            min-width: 0;
+          .vsix-settings .vsix-menu {
+            min-width: min(280px, calc(100vw - 56px));
           }
           header .vsix-bar {
             flex-basis: 100%;
+            margin-top: 0.5rem;
+          }
+          .vsix-header-top, nav, .vsix-bar {
+            flex-wrap: unset;
           }
           footer form input[type="url"] {
             box-sizing: border-box;
@@ -1079,35 +1113,29 @@
         <main>
           <header>
             <div class="vsix-header-top">
-              <b class="vsix-title">VSIX Themer${version ? ` <small class="vsix-version"><em>v${version}</em></small>` : ''}</b>
-              <details class="vsix-mode" data-modes>
-                <summary class="vsix-mode-trigger" aria-haspopup="menu">
-                  <span class="vsix-mode-value" data-mode-value>Sync with system</span>
-                  <svg class="vsix-caret" width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="m4.427 7.427 3.396 3.396a.25.25 0 0 0 .354 0l3.396-3.396A.25.25 0 0 0 11.396 7H4.604a.25.25 0 0 0-.177.427Z"/></svg>
-                </summary>
-                <div class="vsix-menu" role="menu" aria-label="Theme mode">
-                  <button type="button" class="vsix-menu-item" role="menuitemradio" aria-checked="false" data-mode="auto">
-                    <svg class="vsix-check" width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M13.78 4.22a.75.75 0 0 1 0 1.06l-7.25 7.25a.75.75 0 0 1-1.06 0L2.22 9.28a.751.751 0 0 1 .018-1.042.751.751 0 0 1 1.042-.018L6 10.94l6.72-6.72a.75.75 0 0 1 1.06 0Z"/></svg>
-                    <span class="vsix-menu-text">
-                      <span>Sync with system</span>
-                      <small>Follow your OS appearance</small>
-                    </span>
-                  </button>
-                  <button type="button" class="vsix-menu-item" role="menuitemradio" aria-checked="false" data-mode="light">
-                    <svg class="vsix-check" width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M13.78 4.22a.75.75 0 0 1 0 1.06l-7.25 7.25a.75.75 0 0 1-1.06 0L2.22 9.28a.751.751 0 0 1 .018-1.042.751.751 0 0 1 1.042-.018L6 10.94l6.72-6.72a.75.75 0 0 1 1.06 0Z"/></svg>
-                    <span class="vsix-menu-text"><span>Light</span></span>
-                  </button>
-                  <button type="button" class="vsix-menu-item" role="menuitemradio" aria-checked="false" data-mode="dark">
-                    <svg class="vsix-check" width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M13.78 4.22a.75.75 0 0 1 0 1.06l-7.25 7.25a.75.75 0 0 1-1.06 0L2.22 9.28a.751.751 0 0 1 .018-1.042.751.751 0 0 1 1.042-.018L6 10.94l6.72-6.72a.75.75 0 0 1 1.06 0Z"/></svg>
-                    <span class="vsix-menu-text"><span>Dark</span></span>
-                  </button>
-                </div>
-              </details>
+              <b class="vsix-title">VSIX Themer</b>
               <details class="vsix-mode vsix-settings" data-settings>
                 <summary class="vsix-plain vsix-icon-trigger" aria-label="Settings" aria-haspopup="menu">
                   <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 0a8.2 8.2 0 0 1 .701.031C9.444.095 9.99.645 10.16 1.29l.288 1.107c.018.066.079.158.212.224.231.114.454.243.668.386.123.082.233.09.299.071l1.103-.303c.644-.176 1.392.021 1.82.63.27.385.506.792.704 1.218.315.675.111 1.422-.364 1.891l-.814.806c-.049.048-.098.147-.088.294.016.257.016.515 0 .772-.01.147.038.246.088.294l.814.806c.475.469.679 1.216.364 1.891a7.977 7.977 0 0 1-.704 1.217c-.428.61-1.176.807-1.82.63l-1.102-.302c-.067-.019-.177-.011-.3.071a5.909 5.909 0 0 1-.668.386c-.133.066-.194.158-.211.224l-.29 1.106c-.168.646-.715 1.196-1.458 1.26a8.006 8.006 0 0 1-1.402 0c-.743-.064-1.289-.614-1.458-1.26l-.289-1.106c-.018-.066-.079-.158-.212-.224a5.738 5.738 0 0 1-.668-.386c-.123-.082-.233-.09-.299-.071l-1.103.303c-.644.176-1.392-.021-1.82-.63a8.12 8.12 0 0 1-.704-1.218c-.315-.675-.111-1.422.363-1.891l.815-.806c.05-.048.098-.147.088-.294a6.214 6.214 0 0 1 0-.772c.01-.147-.038-.246-.088-.294l-.815-.806C.635 6.045.431 5.298.746 4.623a7.92 7.92 0 0 1 .704-1.217c.428-.61 1.176-.807 1.82-.63l1.102.302c.067.019.177.011.3-.071.214-.143.437-.272.668-.386.133-.066.194-.158.211-.224l.29-1.106C6.009.645 6.556.095 7.299.03 7.53.01 7.764 0 8 0Zm-.571 1.525c-.036.003-.108.036-.137.146l-.289 1.105c-.147.561-.549.967-.998 1.189-.173.086-.34.183-.5.29-.417.278-.97.423-1.529.27l-1.103-.303c-.109-.03-.175.016-.195.045-.22.312-.412.644-.573.99-.014.031-.021.11.059.19l.815.806c.411.406.562.957.53 1.456a4.709 4.709 0 0 0 0 .582c.032.499-.119 1.05-.53 1.456l-.815.806c-.081.08-.073.159-.059.19.162.346.353.677.573.989.02.03.085.076.195.046l1.102-.303c.56-.153 1.113-.008 1.53.27.161.107.328.204.501.29.447.222.85.629.997 1.189l.289 1.105c.029.109.101.143.137.146a6.6 6.6 0 0 0 1.142 0c.036-.003.108-.036.137-.146l.289-1.105c.147-.561.549-.967.998-1.189.173-.086.34-.183.5-.29.417-.278.97-.423 1.529-.27l1.103.303c.11.029.175-.016.195-.045.22-.313.411-.644.573-.99.014-.031.021-.11-.059-.19l-.815-.806c-.411-.406-.562-.957-.53-1.456a4.709 4.709 0 0 0 0-.582c-.032-.499.119-1.05.53-1.456l.815-.806c.081-.08.073-.159.059-.19a6.464 6.464 0 0 0-.573-.989c-.02-.03-.085-.076-.195-.046l-1.102.303c-.56.153-1.113.008-1.53-.27a4.44 4.44 0 0 0-.501-.29c-.447-.222-.85-.629-.997-1.189l-.289-1.105c-.029-.11-.101-.143-.137-.146a6.6 6.6 0 0 0-1.142 0ZM11 8a3 3 0 1 1-6 0 3 3 0 0 1 6 0ZM9.5 8a1.5 1.5 0 1 0-3.001.001A1.5 1.5 0 0 0 9.5 8Z"/></svg>
                 </summary>
                 <div class="vsix-menu" role="menu" aria-label="Settings">
+                  <div class="vsix-menu-item vsix-mode-row">
+                    <span class="vsix-menu-text">
+                      <span>Appearance</span>
+                    </span>
+                    <div class="vsix-mode-group" role="group" aria-label="Appearance">
+                      <button type="button" class="vsix-mode-icon" data-mode="auto" aria-pressed="false" aria-label="Sync with system" title="Sync with system">
+                        <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M14.25 1c.966 0 1.75.784 1.75 1.75v7.5A1.75 1.75 0 0 1 14.25 12h-3.727c.099 1.041.52 1.872 1.292 2.757A.752.752 0 0 1 11.25 16h-6.5a.75.75 0 0 1-.565-1.243c.772-.885 1.192-1.716 1.292-2.757H1.75A1.75 1.75 0 0 1 0 10.25v-7.5C0 1.784.784 1 1.75 1ZM1.75 2.5a.25.25 0 0 0-.25.25v7.5c0 .138.112.25.25.25h12.5a.25.25 0 0 0 .25-.25v-7.5a.25.25 0 0 0-.25-.25ZM9.018 12H6.982a5.72 5.72 0 0 1-.765 2.5h3.566a5.72 5.72 0 0 1-.765-2.5Z"/></svg>
+                      </button>
+                      <button type="button" class="vsix-mode-icon" data-mode="light" aria-pressed="false" aria-label="Light" title="Light">
+                        <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 12a4 4 0 1 1 0-8 4 4 0 0 1 0 8Zm0-1.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5Zm5.657-8.157a.75.75 0 0 1 0 1.061l-1.061 1.06a.749.749 0 0 1-1.275-.326.749.749 0 0 1 .215-.734l1.06-1.06a.75.75 0 0 1 1.061 0ZM3.404 12.596a.75.75 0 0 1 0 1.06l-1.06 1.061a.75.75 0 0 1-1.061-1.06l1.06-1.061a.75.75 0 0 1 1.061 0ZM8 0a.75.75 0 0 1 .75.75v1.5a.75.75 0 0 1-1.5 0V.75A.75.75 0 0 1 8 0ZM3.404 3.404a.75.75 0 0 1-1.06 1.061l-1.061-1.06a.75.75 0 1 1 1.06-1.061l1.061 1.06ZM8 13.5a.75.75 0 0 1 .75.75v1.5a.75.75 0 0 1-1.5 0v-1.5A.75.75 0 0 1 8 13.5ZM14.657 14.657a.75.75 0 0 1-1.06 0l-1.061-1.06a.75.75 0 1 1 1.06-1.061l1.061 1.06a.75.75 0 0 1 0 1.061ZM16 8a.75.75 0 0 1-.75.75h-1.5a.75.75 0 0 1 0-1.5h1.5A.75.75 0 0 1 16 8ZM3 8a.75.75 0 0 1-.75.75H.75a.75.75 0 0 1 0-1.5h1.5A.75.75 0 0 1 3 8Z"/></svg>
+                      </button>
+                      <button type="button" class="vsix-mode-icon" data-mode="dark" aria-pressed="false" aria-label="Dark" title="Dark">
+                        <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M9.598 1.591a.749.749 0 0 1 .785-.175 7.001 7.001 0 1 1-8.967 8.967.75.75 0 0 1 .961-.96 5.5 5.5 0 0 0 7.046-7.046.75.75 0 0 1 .175-.786Zm1.616 1.945a7 7 0 0 1-7.678 7.678 5.499 5.499 0 1 0 7.678-7.678Z"/></svg>
+                      </button>
+                    </div>
+                  </div>
+                  <div class="vsix-menu-sep" role="separator"></div>
                   <label class="vsix-menu-item vsix-menu-option">
                     <input type="checkbox" data-full>
                     <span class="vsix-menu-text">
@@ -1119,6 +1147,11 @@
                   <button type="button" class="vsix-menu-item" role="menuitem" data-export>Export backup</button>
                   <button type="button" class="vsix-menu-item" role="menuitem" data-restore>Restore backup</button>
                   <input type="file" accept=".json" data-restore-file hidden>
+                  <div class="vsix-menu-sep" role="separator"></div>
+                  <a class="vsix-menu-item vsix-menu-link" role="menuitem" href="https://github.com/ralphocdol/github-vsix-themer" target="_blank" rel="noopener">
+                    <span>Source code</span>
+                    ${version ? `<small class="vsix-menu-meta">v${version}</small>` : ''}
+                  </a>
                 </div>
               </details>
               <button class="vsix-plain" data-close aria-label="Close">
@@ -1467,25 +1500,19 @@
         }
       });
       $('[data-full]').checked = GM_getValue('full', true);
-      const modeMenu = $('[data-modes]');
-      const modeLabel = { auto: 'Sync with system', light: 'Light', dark: 'Dark' }[mode] || 'Sync with system';
-      $('[data-mode-value]').textContent = modeLabel;
-      modeMenu.querySelectorAll('[data-mode]').forEach(btn => {
+      const settingsMenu = $('[data-settings]');
+      settingsMenu.querySelectorAll('[data-mode]').forEach(btn => {
         const on = btn.dataset.mode === mode;
-        btn.setAttribute('aria-checked', String(on));
+        btn.setAttribute('aria-pressed', String(on));
         btn.onclick = () => {
           mode = btn.dataset.mode;
           GM_setValue('mode', mode);
           lastSlot = effective();
           if (tab !== 'find') tab = lastSlot;
-          modeMenu.open = false;
           apply();
           render();
         };
       });
-      modeMenu.ontoggle = () => {
-        if (modeMenu.open) modeMenu.querySelector(`[data-mode="${mode}"]`)?.focus();
-      };
       choices($('[data-tabs]'), [['themes', 'Themes'], ['find', 'Library']], finding ? 'find' : 'themes', value => {
         tab = value === 'find' ? 'find' : lastSlot;
         search.value = '';
