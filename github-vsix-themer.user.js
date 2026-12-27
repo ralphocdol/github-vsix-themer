@@ -274,7 +274,7 @@
     const iconPath = pkg.icon && resolvePath('extension/', pkg.icon);
     let icon = iconPath && zip[iconPath] ? dataUri(zip[iconPath], iconPath) : undefined;
     if (!icon && meta.icon) {
-      try { icon = dataUri(new Uint8Array(await request(meta.icon, 'arraybuffer')), meta.icon); } catch {}
+      try { icon = dataUri(new Uint8Array(await request(meta.icon, 'arraybuffer')), meta.icon); } catch { /* ignore */ }
     }
     if (icon) GM_setValue(iconKey(source), icon);
     const items = GM_getValue('items', []);
@@ -1422,7 +1422,7 @@
 
     const openLink = (page, label) => {
       let host = '';
-      try { host = new URL(page).hostname; } catch {}
+      try { host = new URL(page).hostname; } catch { /* ignore */ }
       const where = host ? ` on ${host}` : '';
       return element('a', {
         className: 'vsix-link', href: page, target: '_blank', rel: 'noopener',
