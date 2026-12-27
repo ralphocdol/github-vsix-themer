@@ -6,7 +6,7 @@
 
 A userscript that applies VS Code color themes and file icons to GitHub.
 
-It reads themes from VSIX packages, so you can use themes from [Open VSX](https://open-vsx.org/) or any direct `.vsix` URL.
+It reads themes from VSIX packages, so you can use themes from [Open VSX](https://open-vsx.org/), a supported `.vsix` link, or a local `.vsix` file.
 
 ![Dark](docs/screenshots/themes-dark.png)
 
@@ -39,7 +39,7 @@ It reads themes from VSIX packages, so you can use themes from [Open VSX](https:
 ## Notes
 
 - This script runs locally in your browser and only changes how GitHub looks for you.
-- Theme packages are fetched from the source you choose (for example Open VSX or a `.vsix` URL).
+- Only sources in the `@connect` directives near the top of `github-vsix-themer.user.js` are accepted; the ⓘ icon in the link box shows them.
 - Advanced users can change the `REGISTRY` constant near the top of `github-vsix-themer.user.js` (and the `@connect` directives) to use a different Open VSX-compatible mirror. There is no fallback if it is set incorrectly.
 - Third-party themes and icons remain subject to their own licenses.
 
