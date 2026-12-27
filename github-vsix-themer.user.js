@@ -28,6 +28,8 @@
 
   const REGISTRY = 'https://open-vsx.org';
 
+  const connects = [...(globalThis.GM_info?.scriptMetaStr || '').matchAll(/^\s*\/\/\s*@connect\s+(\S+)/gm)].map(m => m[1]);
+  const allowedHost = host => !connects.length || connects.some(c => c.startsWith('*') ? host.endsWith(c.slice(1)) : host === c);
   const version = globalThis.GM_info?.script?.version || '';
   const style = document.createElement('style');
   document.documentElement.append(style);
@@ -41,6 +43,8 @@
   let status = () => {};
 
   const request = (url, responseType, onprogress) => new Promise((resolve, reject) => {
+    const { hostname } = new URL(url);
+    if (!allowedHost(hostname)) return reject(new Error(`Unsupported source: ${hostname}`));
     GM_xmlhttpRequest({
       method: 'GET', url, responseType, onprogress,
       onload: r => r.status < 300 ? resolve(r.response) : reject(new Error(`HTTP ${r.status} for ${url}`)),
@@ -238,7 +242,10 @@
 
   async function importVsix(input, activate = false, progress = () => {}) {
     const local = input instanceof File;
-    const source = local ? `file:${input.name}` : new URL(input.trim()).href;
+    if (local && !/\.vsix$/i.test(input.name)) throw new Error('Not a VSIX: expected a .vsix file');
+    const url = local ? null : new URL(input.trim());
+    if (url && !allowedHost(url.hostname)) throw new Error(`Unsupported source: ${url.hostname}`);
+    const source = local ? `file:${input.name}` : url.href;
     const owned = new Set(ownedBy(source).map(i => i.id));
     status('');
     const meta = local ? {} : await vsixInfo(source);
@@ -251,7 +258,13 @@
     }));
     if (activate) progress('Applying…');
     await new Promise(resolve => setTimeout(resolve, 50));
-    const zip = fflate.unzipSync(bytes);
+    let zip;
+    try {
+      zip = fflate.unzipSync(bytes);
+    } catch {
+      throw new Error('Not a VSIX: invalid ZIP archive');
+    }
+    if (!zip['extension/package.json']) throw new Error('Not a VSIX: missing extension/package.json');
     const pkg = readJson(zip, 'extension/package.json');
     const nls = zip['extension/package.nls.json'] ? readJson(zip, 'extension/package.nls.json') : {};
     const name = s => {
@@ -961,7 +974,7 @@
           text-align: left;
           line-height: 1.6;
           white-space: nowrap;
-          color: var(--fgColor-default, #222);
+          color: var(--fgColor-muted, #222);
         }
         .vsix-info:hover .vsix-links,
         .vsix-info:focus .vsix-links {
@@ -970,6 +983,8 @@
         .vsix-links b {
           display: block;
           margin-bottom: 4px;
+          color: var(--fgColor-default, #222);
+          font-size: var(--text-body-size-medium);
         }
         .vsix-links span {
           display: block;
@@ -1080,7 +1095,7 @@
           transform: translateX(-50%);
           z-index: 1;
           display: flex;
-          gap: 12px;
+          gap: 20px;
           align-items: center;
           width: max-content;
           max-width: min(520px, calc(100vw - 32px));
@@ -1102,6 +1117,10 @@
           margin: 0;
           white-space: pre-line;
           overflow-wrap: anywhere;
+        }
+        .vsix-toast .vsix-plain {
+          padding-left: 0;
+          padding-right: 0;
         }
         @media (max-width: 560px) {
           header {
@@ -1242,10 +1261,7 @@
     const list = $('ul');
     const search = $('input[type="search"]');
     const links = $('.vsix-links');
-    const meta = globalThis.GM_info?.scriptMetaStr || '';
-    for (const [, host] of meta.matchAll(/^\s*\/\/\s*@connect\s+(\S+)/gm)) {
-      links.append(element('span', { textContent: host }));
-    }
+    for (const host of connects) links.append(element('span', { textContent: host }));
     const menus = () => [...dialog.querySelectorAll('details.vsix-mode')];
     dialog.addEventListener('click', e => {
       for (const menu of menus()) if (menu.open && !menu.contains(e.target)) menu.open = false;
