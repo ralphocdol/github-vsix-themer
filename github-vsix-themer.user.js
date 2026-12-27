@@ -583,7 +583,7 @@
         button.vsix-install {
           padding: 5px 14px;
         }
-        .vsix-search {
+        .vsix-search, .vsix-link-field {
           flex: 1 1 220px;
           min-width: 0;
           display: flex;
@@ -595,12 +595,12 @@
           background: var(--bgColor-default, #fff);
           color: var(--fgColor-muted, #666);
         }
-        .vsix-search:focus-within {
+        .vsix-search:focus-within, .vsix-link-field:focus-within {
           border-color: var(--borderColor-accent-emphasis, #0969da);
           box-shadow: 0 0 0 3px color-mix(in srgb, var(--borderColor-accent-emphasis, #0969da) 30%, transparent);
           color: var(--fgColor-default, #222);
         }
-        .vsix-search input {
+        .vsix-search input, .vsix-link-field input {
           width: 100%;
           min-width: 0;
           padding: 7px 0;
@@ -610,10 +610,10 @@
           box-shadow: none;
           outline: none;
         }
-        .vsix-search input::placeholder {
+        .vsix-search input::placeholder, .vsix-link-field input::placeholder {
           color: var(--fgColor-muted, #666);
         }
-        .vsix-search svg {
+        .vsix-search svg, .vsix-link-field svg {
           flex: 0 0 auto;
         }
         button, select {
@@ -941,13 +941,37 @@
           padding: 0;
         }
         .vsix-info {
+          position: relative;
           display: inline-flex;
           align-items: center;
           flex: none;
+          padding: 0;
           cursor: help;
-          color: var(--fgColor-muted, #666);
         }
         .vsix-info svg {
+          display: block;
+        }
+        .vsix-links {
+          display: none;
+          top: auto;
+          bottom: calc(100% + 8px);
+          padding: 10px 14px;
+          font-size: var(--text-body-size-small,.75rem);
+          font-weight: var(--base-text-weight-normal,400);
+          text-align: left;
+          line-height: 1.6;
+          white-space: nowrap;
+          color: var(--fgColor-default, #222);
+        }
+        .vsix-info:hover .vsix-links,
+        .vsix-info:focus .vsix-links {
+          display: block;
+        }
+        .vsix-links b {
+          display: block;
+          margin-bottom: 4px;
+        }
+        .vsix-links span {
           display: block;
         }
         ul {
@@ -1193,8 +1217,14 @@
               <a class="vsix-browse-link" data-browse target="_blank" rel="noopener"><span>Browse registry</span>${externalLinkIcon}</a>
             </div>
             <form hidden>
-              <input type="url" required aria-label="Theme link">
-              <button>Install</button>
+              <span class="vsix-link-field">
+                <input type="url" required aria-label="Theme link">
+                <button type="button" class="vsix-plain vsix-info" aria-label="Supported links">
+                  <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M0 8a8 8 0 1 1 16 0A8 8 0 0 1 0 8Zm8-6.5a6.5 6.5 0 1 0 0 13 6.5 6.5 0 0 0 0-13ZM6.5 7.75A.75.75 0 0 1 7.25 7h1a.75.75 0 0 1 .75.75v2.75h.25a.75.75 0 0 1 0 1.5h-2a.75.75 0 0 1 0-1.5h.25v-2h-.25a.75.75 0 0 1-.75-.75ZM8 6a1 1 0 1 1 0-2 1 1 0 0 1 0 2Z"/></svg>
+                  <span class="vsix-menu vsix-links"><b>Supported sources</b></span>
+                </button>
+              </span>
+              <button type="submit">Install</button>
               <button type="button" data-upload>Upload</button>
               <input type="file" accept=".vsix" data-upload-file hidden>
             </form>
@@ -1211,6 +1241,11 @@
     const dialog = $('dialog');
     const list = $('ul');
     const search = $('input[type="search"]');
+    const links = $('.vsix-links');
+    const meta = globalThis.GM_info?.scriptMetaStr || '';
+    for (const [, host] of meta.matchAll(/^\s*\/\/\s*@connect\s+(\S+)/gm)) {
+      links.append(element('span', { textContent: host }));
+    }
     const menus = () => [...dialog.querySelectorAll('details.vsix-mode')];
     dialog.addEventListener('click', e => {
       for (const menu of menus()) if (menu.open && !menu.contains(e.target)) menu.open = false;
@@ -1632,7 +1667,7 @@
     for (const type of ['keydown', 'keyup', 'keypress']) host.addEventListener(type, event => event.stopPropagation());
     $('form').onsubmit = async event => {
       event.preventDefault();
-      const submit = $('form button');
+      const submit = $('form button[type="submit"]');
       const input = $('form input');
       submit.disabled = true;
       const link = input.value;
