@@ -1021,11 +1021,7 @@
             flex-basis: 100%;
           }
           footer form input[type="url"] {
-            flex: 1 1 100%;
             box-sizing: border-box;
-          }
-          footer form button {
-            flex: 1;
           }
           footer label {
             flex-basis: 100%;
@@ -1089,7 +1085,7 @@
           <footer>
             <div class="vsix-bar" data-find hidden>
               <button type="button" data-check hidden>Check for updates</button>
-              <a data-browse target="_blank" rel="noopener">Browse on … ↗</a>
+              <a data-browse target="_blank" rel="noopener">Browse registry ↗</a>
             </div>
             <form hidden>
               <input type="url" required aria-label="Theme link">
@@ -1408,9 +1404,8 @@
       const host = registryHost();
       const browse = $('[data-browse]');
       browse.href = `${REGISTRY}/search?category=Themes`;
-      browse.textContent = `Browse on ${host} ↗`;
       search.placeholder = tab === 'find' ? `Search on ${host}` : 'Search installed themes';
-      $('form input').placeholder = `Paste an ${host} extension page or GitHub .vsix link`;
+      $('form input').placeholder = `Paste a supported .vsix link`;
       const finding = tab === 'find';
       $('[data-find]').hidden = !finding;
       $('form').hidden = !finding;
