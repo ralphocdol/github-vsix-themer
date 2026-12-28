@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         GitHub VSIX Themer
 // @namespace    https://github.com/ralphocdol/github-vsix-themer
-// @version      2.3.1
+// @version      2.3.2
 // @description  Apply VS Code color themes and file icons to GitHub from Open VSX or .vsix files.
 // @author       Ralph
 // @license      GPL-3.0-or-later
@@ -558,7 +558,7 @@
           background: var(--bgColor-inset);
           padding: 20px 20px 0;
         }
-        .vsix-header-top, form, nav, .vsix-bar, footer {
+        .vsix-header-top, nav, .vsix-bar, footer {
           flex-wrap: wrap;
         }
         .vsix-header-top {
@@ -633,6 +633,7 @@
         }
         button, select {
           cursor: pointer;
+          white-space: nowrap;
         }
         .vsix-mode {
           position: relative;
@@ -1049,10 +1050,15 @@
         .vsix-link:hover {
           color: var(--fgColor-accent, #0969da);
         }
+        .vsix-bar[data-find] {
+          display: flex;
+        }
         .vsix-browse-link {
           display: inline-flex;
           align-items: center;
           gap: 6px;
+          justify-content: center;
+          box-sizing: border-box;
         }
         li .vsix-name {
           flex: 1 1 120px;
@@ -1171,6 +1177,13 @@
           .vsix-update + .vsix-reinstall {
             margin-left: 0;
           }
+          .vsix-bar[data-find] {
+            flex-direction: column;
+            align-items: stretch;
+          }
+          .vsix-check-updates, .vsix-browse-link {
+            flex: 1;
+          }
         }
       </style>
       <dialog aria-label="VSIX themes">
@@ -1234,7 +1247,7 @@
           <ul></ul>
           <footer>
             <div class="vsix-bar" data-find hidden>
-              <button type="button" data-check hidden>Check for updates</button>
+              <button class="vsix-check-updates" type="button" data-check hidden>Check for updates</button>
               <a class="vsix-browse-link" data-browse target="_blank" rel="noopener"><span>Browse registry</span>${externalLinkIcon}</a>
             </div>
             <form hidden>
