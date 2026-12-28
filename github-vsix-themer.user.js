@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         GitHub VSIX Themer
 // @namespace    https://github.com/ralphocdol/github-vsix-themer
-// @version      2.3.0
+// @version      2.3.1
 // @description  Apply VS Code color themes and file icons to GitHub from Open VSX or .vsix files.
 // @author       Ralph
 // @license      GPL-3.0-or-later
@@ -520,6 +520,8 @@
     for (const [key, value] of Object.entries(backup.settings || {})) GM_setValue(key, value);
     mode = GM_getValue('mode', 'auto');
   }
+
+  const browse = { results: [], total: 0, queried: '', search: '', note: '', scrollTop: 0 };
 
   function openPanel() {
     if (document.getElementById('vsix-themer')) return;
@@ -1260,6 +1262,7 @@
     const dialog = $('dialog');
     const list = $('ul');
     const search = $('input[type="search"]');
+    search.value = browse.search;
     const links = $('.vsix-links');
     for (const host of connects) links.append(element('span', { textContent: host }));
     const menus = () => [...dialog.querySelectorAll('details.vsix-mode')];
@@ -1328,7 +1331,6 @@
       }, toggle);
     };
 
-    let results = [];
     let lastSlot = effective();
     const busy = new Map();
     const paint = () => {
@@ -1343,31 +1345,30 @@
     const chips = kinds => ['Light', 'Dark', 'Icons'].filter(k => kinds.includes(k)).map(k => element('em', { textContent: k }));
     const newest = new Map();
     let view = GM_getValue('items', []).length ? 'installed' : 'available';
-    let note = '';
     let timer;
     let latest = 0;
-    let total = 0;
     let loading = false;
     let shown = '';
-    let searched = '';
     const find = async (more = false) => {
       const ticket = ++latest;
       loading = true;
       if (!more) {
-        searched = search.value;
-        results = [];
-        total = 0;
-        note = 'Searching…';
+        browse.search = search.value;
+        browse.queried = search.value;
+        browse.results = [];
+        browse.total = 0;
+        browse.note = 'Searching…';
+        browse.scrollTop = 0;
         render();
       }
       try {
-        const data = await request(`${REGISTRY}/api/-/search?category=Themes&size=30&offset=${results.length}&sortBy=${search.value ? 'relevance' : 'downloadCount'}&query=${encodeURIComponent(search.value)}`, 'json');
+        const data = await request(`${REGISTRY}/api/-/search?category=Themes&size=30&offset=${browse.results.length}&sortBy=${browse.queried ? 'relevance' : 'downloadCount'}&query=${encodeURIComponent(browse.queried)}`, 'json');
         if (ticket !== latest) return;
-        const seen = new Set(results.map(extensionPage));
+        const seen = new Set(browse.results.map(extensionPage));
         const added = data.extensions.filter(e => !seen.has(extensionPage(e)));
-        results = [...results, ...added];
-        total = added.length ? data.totalSize : results.length;
-        note = results.length ? '' : 'No matches';
+        browse.results = [...browse.results, ...added];
+        browse.total = added.length ? data.totalSize : browse.results.length;
+        browse.note = browse.results.length ? '' : 'No matches';
         loading = false;
         render();
         fill();
@@ -1375,13 +1376,13 @@
         if (ticket !== latest) return;
         loading = false;
         if (more) return status(e.message);
-        note = e.message;
+        browse.note = e.message;
         render();
       }
     };
 
     const fill = () => {
-      if (tab !== 'find' || view !== 'available' || loading || results.length >= total) return;
+      if (tab !== 'find' || view !== 'available' || loading || browse.results.length >= browse.total) return;
       if (list.scrollTop + list.clientHeight >= list.scrollHeight - 80) find(true);
     };
 
@@ -1539,19 +1540,19 @@
         .map(items => ({ items, label: items[0].extension || [...new Set(items.map(i => i.label))].join(', ') }))
         .filter(g => [g.label, ...g.items.map(i => i.label)].some(text => text.toLowerCase().includes(query)))
         .map(installedEntry);
-      const others = results
+      const others = browse.results
         .filter(e => !ownedBy(extensionPage(e)).length)
         .map(e => entry(e.displayName || e.name, e.downloadCount || 0, e.namespace,
           e.description || e.name, extensionPage(e), e.files?.icon, e.timestamp));
       const message = textContent => [element('li', { textContent })];
       if (view === 'installed') return installed.length ? installed : message(query ? 'No matches' : 'Nothing installed');
-      return note ? message(note) : others;
+      return browse.note ? message(browse.note) : others;
     };
 
     const render = () => {
       const host = registryHost();
-      const browse = $('[data-browse]');
-      browse.href = `${REGISTRY}/search?category=Themes`;
+      const browseLink = $('[data-browse]');
+      browseLink.href = `${REGISTRY}/search?category=Themes`;
       search.placeholder = tab === 'find' ? `Search on ${host}` : 'Search installed themes';
       $('form input').placeholder = `Paste a supported .vsix link`;
       const finding = tab === 'find';
@@ -1565,7 +1566,7 @@
       choices($('[data-views]'), views, finding ? view : tab, value => {
         if (finding) view = value;
         else tab = lastSlot = value;
-        if (finding && view === 'available' && search.value !== searched) find();
+        if (finding && view === 'available' && (search.value !== browse.queried || (!browse.results.length && !browse.note))) find();
         else {
           render();
           fill();
@@ -1586,20 +1587,28 @@
         };
       });
       choices($('[data-tabs]'), [['themes', 'Themes'], ['find', 'Library']], finding ? 'find' : 'themes', value => {
+        if (tab === 'find') browse.search = search.value;
         tab = value === 'find' ? 'find' : lastSlot;
-        search.value = '';
+        search.value = tab === 'find' ? browse.search : '';
         clearTimeout(timer);
-        if (tab === 'find') find();
-        else render();
+        if (tab === 'find') {
+          if (search.value !== browse.queried || (!browse.results.length && !browse.note)) find();
+          else {
+            render();
+            fill();
+          }
+        } else render();
       });
       if (tab === 'find') {
-        const top = shown === view ? list.scrollTop : 0;
+        if (shown === 'available') browse.scrollTop = list.scrollTop;
+        const top = shown === view ? list.scrollTop : view === 'available' ? browse.scrollTop : 0;
         list.replaceChildren(...sections());
         list.scrollTop = top;
         shown = view;
         paint();
         return;
       }
+      if (shown === 'available') browse.scrollTop = list.scrollTop;
       shown = '';
       const query = search.value.toLowerCase();
       const rows = GM_getValue('items', [])
@@ -1620,7 +1629,8 @@
     $('.vsix-toast button').onclick = () => status('');
     list.onscroll = fill;
     search.oninput = () => {
-      if (view === 'available') latest++;
+      if (tab === 'find') browse.search = search.value;
+      if (tab === 'find' && view === 'available') latest++;
       clearTimeout(timer);
       if (tab === 'find' && view === 'available') timer = setTimeout(() => find(), 400);
       else render();
@@ -1675,6 +1685,7 @@
     const page = document.documentElement.style;
     const { overflow, scrollbarGutter } = page;
     dialog.onclose = () => {
+      if (tab === 'find' && view === 'available') browse.scrollTop = list.scrollTop;
       endPreview(true);
       page.overflow = overflow;
       page.scrollbarGutter = scrollbarGutter;
@@ -1705,7 +1716,10 @@
     dialog.showModal();
     page.scrollbarGutter = 'stable';
     page.overflow = 'hidden';
-    if (tab === 'find') find();
+    if (tab === 'find') {
+      if (search.value !== browse.queried || (!browse.results.length && !browse.note)) find();
+      else fill();
+    }
   }
 
   function addVersionPill(label) {
