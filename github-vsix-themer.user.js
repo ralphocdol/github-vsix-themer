@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         GitHub VSIX Themer
 // @namespace    https://github.com/ralphocdol/github-vsix-themer
-// @version      2.3.2
+// @version      2.4.0
 // @description  Apply VS Code color themes and file icons to GitHub from Open VSX or .vsix files.
 // @author       Ralph
 // @license      GPL-3.0-or-later
@@ -1231,10 +1231,12 @@
           li {
             flex-wrap: wrap;
           }
-          li > .vsix-name {
+          li.vsix-installed-entry > .vsix-name,
+          li.vsix-browse-entry > .vsix-name {
             flex-basis: calc(100% - 44px);
           }
-          .vsix-link {
+          .vsix-installed-entry > .vsix-removed-toggle,
+          .vsix-browse-entry > .vsix-link {
             margin-left: auto;
           }
           .vsix-update + .vsix-reinstall {
@@ -1526,7 +1528,7 @@
       const count = element('small', { title: `${downloads.toLocaleString()} downloads by ${author}${timestamp ? `\nUpdated ${fullDate(timestamp)}` : ''}` });
       count.innerHTML = downloadIcon;
       count.append(new Intl.NumberFormat('en', { notation: 'compact' }).format(downloads).toLowerCase());
-      return element('li', {},
+      return element('li', { className: 'vsix-browse-entry' },
         iconImg(icon),
         element('span', { className: 'vsix-name', textContent: label, title }),
         count,
@@ -1623,25 +1625,27 @@
       const removedCount = pending.filter(i => i.removed).length;
       const key = owner(link);
       const open = expanded.has(key);
-      const extra = [present.length ? element('small', {}, ...chips(present.map(i => i.type === 'icon' ? 'Icons' : i.variant === 'light' ? 'Light' : 'Dark'))) : null].filter(Boolean);
-      if (pending.length) {
-        const hint = removedCount ? `${removedCount} removed` : `${pending.length} to reinstall`;
-        extra.push(element('button', {
-          type: 'button', className: 'vsix-removed-toggle',
-          title: hint, ariaLabel: hint, ariaExpanded: String(open),
-          innerHTML: `${removedCount || pending.length}${trashIcon}${open ? '▾' : '▸'}`,
-          onclick: () => {
-            if (open) expanded.delete(key);
-            else expanded.add(key);
-            render();
-          },
-        }));
-      }
-      const main = element('li', {},
+      const kinds = present.length
+        ? [element('small', {}, ...chips(present.map(i => i.type === 'icon' ? 'Icons' : i.variant === 'light' ? 'Light' : 'Dark')))]
+        : [];
+      const toggle = pending.length ? element('button', {
+        type: 'button', className: 'vsix-removed-toggle',
+        title: removedCount ? `${removedCount} removed` : `${pending.length} to reinstall`,
+        ariaLabel: removedCount ? `${removedCount} removed` : `${pending.length} to reinstall`,
+        ariaExpanded: String(open),
+        innerHTML: `${removedCount || pending.length}${trashIcon}${open ? '▾' : '▸'}`,
+        onclick: () => {
+          if (open) expanded.delete(key);
+          else expanded.add(key);
+          render();
+        },
+      }) : null;
+      const main = element('li', { className: 'vsix-installed-entry'},
         iconImg(sourceIcon(source, icon)),
         element('span', { className: 'vsix-name', textContent: label, title: items.map(i => i.label).join('\n') }),
-        ...extra,
+        ...kinds,
         detail,
+        ...(toggle ? [toggle] : []),
         ...(local ? [] : [openLink(page, label)]),
         ...(latest && version && latest !== version
           ? [control({ className: 'vsix-update', textContent: `Update to ${latest}` }, () => install(page, false))]
