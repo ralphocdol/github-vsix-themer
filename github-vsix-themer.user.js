@@ -1014,6 +1014,13 @@
         }
         li.vsix-active {
           box-shadow: inset 3px 0 var(--bgColor-accent-emphasis, #0969da);
+          position: sticky;
+          top: 0;
+          z-index: 1;
+          background: var(--overlay-bgColor, #fff);
+        }
+        li.vsix-active:hover {
+          background: color-mix(in srgb, currentColor 12%, var(--overlay-bgColor, #fff));
         }
         .vsix-pick, .vsix-pick[aria-pressed="true"] {
           flex: 1 1 160px;
@@ -1624,9 +1631,10 @@
       if (shown === 'available') browse.scrollTop = list.scrollTop;
       shown = '';
       const query = search.value.toLowerCase();
-      const rows = GM_getValue('items', [])
-        .filter(i => (i.type === 'icon' ? 'icon' : i.variant) === tab && i.label.toLowerCase().includes(query))
-        .map(row);
+      const items = GM_getValue('items', [])
+        .filter(i => (i.type === 'icon' ? 'icon' : i.variant) === tab && i.label.toLowerCase().includes(query));
+      items.sort((a, b) => (GM_getValue(slot(b)) === b.id) - (GM_getValue(slot(a)) === a.id));
+      const rows = items.map(row);
       list.replaceChildren(...(rows.length ? rows : [element('li', { textContent: query ? 'No matches' : 'Nothing installed' })]));
     };
 
