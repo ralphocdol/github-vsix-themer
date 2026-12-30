@@ -1030,7 +1030,7 @@
           background: color-mix(in srgb, currentColor 12%, transparent);
         }
         li.vsix-active {
-          box-shadow: inset 3px 0 var(--bgColor-accent-emphasis, #0969da);
+          box-shadow: inset 3px 0 var(--bgColor-accent-emphasis, #0969da), 0 12px 15px -8px rgb(0 0 0 / 0.35);
           position: sticky;
           top: 0;
           z-index: 1;
