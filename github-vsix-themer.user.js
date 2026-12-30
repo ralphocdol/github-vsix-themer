@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         GitHub VSIX Themer
 // @namespace    https://github.com/ralphocdol/github-vsix-themer
-// @version      2.4.0
+// @version      2.4.1
 // @description  Apply VS Code color themes and file icons to GitHub from Open VSX or .vsix files.
 // @author       Ralph
 // @license      GPL-3.0-or-later
@@ -1423,6 +1423,7 @@
 
     let lastSlot = effective();
     const busy = new Map();
+    const updates = { pending: 0, manual: false, failed: false };
     const paint = () => {
       root.querySelectorAll('[data-progress]').forEach(node => {
         if (busy.has(node.dataset.progress)) node.textContent = busy.get(node.dataset.progress);
@@ -1430,6 +1431,9 @@
       root.querySelectorAll('[data-lock]').forEach(node => {
         if (busy.has(node.dataset.lock)) node.disabled = true;
       });
+      const check = $('[data-check]');
+      check.disabled = updates.pending > 0;
+      check.textContent = updates.pending ? 'Checking…' : 'Check for updates';
     };
 
     const chips = kinds => ['Light', 'Dark', 'Icons'].filter(k => kinds.includes(k)).map(k => element('em', { textContent: k }));
@@ -1549,6 +1553,8 @@
       }
       if (newest.get(key) === 'pending') return null;
       newest.set(key, 'pending');
+      updates.pending++;
+      paint();
       request(page.replace('/extension/', '/api/'), 'json')
         .then(async info => {
           const version = info.version || null;
@@ -1573,7 +1579,22 @@
         .catch(() => {
           newest.delete(key);
           GM_setValue('checks', { ...GM_getValue('checks', {}), [key]: { at: Date.now(), version: hit?.version || null } });
+          if (updates.manual) updates.failed = true;
           status('Could not check some themes for updates');
+        })
+        .finally(() => {
+          updates.pending--;
+          paint();
+          if (updates.pending || !updates.manual) return;
+          updates.manual = false;
+          if (updates.failed) return;
+          let count = 0;
+          for (const items of grouped().values()) {
+            const { source, version } = items[0];
+            const latest = source && newest.get(owner(source));
+            if (latest && version && latest !== version) count++;
+          }
+          status(count ? `${count} update${count > 1 ? 's' : ''} available` : 'Up to date', true);
         });
       return null;
     };
@@ -1787,8 +1808,13 @@
       }
       newest.clear();
       GM_setValue('checks', store);
+      updates.manual = true;
+      updates.failed = false;
       render();
-      status('Checking for updates…', true);
+      if (!updates.pending) {
+        updates.manual = false;
+        status('Nothing to check', true);
+      }
     };
     const upload = $('[data-upload-file]');
     $('[data-upload]').onclick = () => upload.click();
