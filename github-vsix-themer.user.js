@@ -40,6 +40,7 @@
   const effective = () => mode === 'auto' ? (system.matches ? 'dark' : 'light') : mode;
   const activeEff = () => preview?.eff || effective();
   const slot = item => item.type === 'icon' ? 'icon' : `color-${item.variant}`;
+  const hasData = item => !item.removed && GM_getValue(`data:${item.id}`) !== undefined;
   let status = () => {};
 
   const request = (url, responseType, onprogress) => new Promise((resolve, reject) => {
@@ -233,6 +234,15 @@
     }
   }
 
+  function removeVariant(item) {
+    GM_deleteValue(`data:${item.id}`);
+    if (GM_getValue(slot(item)) === item.id) GM_deleteValue(slot(item));
+    const items = GM_getValue('items', []);
+    const index = items.findIndex(i => i.id === item.id);
+    if (index >= 0) items[index] = { ...items[index], removed: true };
+    GM_setValue('items', items);
+  }
+
   const readBytes = file => new Promise((resolve, reject) => {
     const reader = new FileReader();
     reader.onload = () => resolve(Uint8Array.from(atob(reader.result.split(',')[1]), c => c.charCodeAt(0)));
@@ -292,15 +302,19 @@
       try {
         const path = resolvePath('extension/', entry.path);
         const id = `${pkg.publisher}.${pkg.name}:${entry.type}:${label}`;
+        const index = items.findIndex(i => i.id === id);
+        if (owned.has(id) && items[index]?.removed) {
+          owned.delete(id);
+          continue;
+        }
         if (!owned.has(id) && items.some(i => i.id === id)) throw new Error('Already installed from another link. Remove it first.');
         const data = entry.type === 'color' ? themeCss(readTheme(zip, path)) : readIcons(zip, path);
         const item = { id, label, type: entry.type, variant: entry.variant, source, extension: name(pkg.displayName) || pkg.name, version: pkg.version };
         if (meta.timestamp) item.timestamp = meta.timestamp;
         GM_setValue(`data:${id}`, data);
-        const index = items.findIndex(i => i.id === id);
         if (index < 0) items.push(item);
         else {
-          const { icon: _, ...prev } = items[index];
+          const { icon: _, removed: __, ...prev } = items[index];
           items[index] = { ...prev, ...item };
         }
         added++;
@@ -492,7 +506,10 @@
       app: 'github-vsix-themer',
       items: clean,
       ...(Object.keys(icons).length ? { icons } : {}),
-      data: Object.fromEntries(items.map(i => [i.id, GM_getValue(`data:${i.id}`)])),
+      data: Object.fromEntries(items.flatMap(i => {
+        const data = GM_getValue(`data:${i.id}`);
+        return data === undefined ? [] : [[i.id, data]];
+      })),
       settings: Object.fromEntries(['mode', 'full', 'icon', 'color-light', 'color-dark']
         .map(key => [key, GM_getValue(key)]).filter(([, value]) => value !== undefined)),
     };
@@ -1054,6 +1071,45 @@
         .vsix-remove:hover {
           color: var(--fgColor-danger, #d1242f);
         }
+        .vsix-removed-toggle {
+          display: inline-flex;
+          gap: 2px;
+          align-items: center;
+          padding: 2px 6px;
+          font-size: var(--text-body-size-small,.75rem);
+          color: var(--fgColor-muted, #666);
+          white-space: nowrap;
+        }
+        .vsix-removed-toggle svg {
+          width: 12px;
+          height: 12px;
+          display: block;
+        }
+        .vsix-removed-toggle:hover,
+        .vsix-removed-toggle[aria-expanded="true"] {
+          color: var(--fgColor-danger, #d1242f);
+        }
+        li.vsix-subrow {
+          min-height: 32px;
+          padding-left: 28px;
+          background: none;
+          font-size: var(--text-body-size-small,.75rem);
+          color: var(--fgColor-muted, #666);
+        }
+        li.vsix-subrow:hover {
+          background: color-mix(in srgb, currentColor 8%, transparent);
+        }
+        li.vsix-subrow button {
+          margin-left: auto;
+          padding: 3px 10px;
+          font-size: inherit;
+        }
+        li.vsix-subrow small {
+          margin-left: auto;
+        }
+        li.vsix-subrow small + button {
+          margin-left: 0;
+        }
         .vsix-link:hover {
           color: var(--fgColor-accent, #0969da);
         }
@@ -1303,7 +1359,7 @@
       menu.open = false;
       menu.querySelector('summary')?.focus();
     });
-    let tab = GM_getValue('items', []).length ? effective() : 'find';
+    let tab = GM_getValue('items', []).some(hasData) ? effective() : 'find';
     let hoverTimer;
     const endPreview = (restore) => {
       clearTimeout(hoverTimer);
@@ -1334,8 +1390,20 @@
         },
       },
         element('span', { className: 'vsix-name', textContent: item.label }),
-        check,
-        ...(item.type === 'color' ? [swatches(item)] : item.type === 'icon' ? [iconSamples(item)].filter(Boolean) : []));
+        check);
+      const remove = element('button', {
+        type: 'button', className: 'vsix-remove', title: `Remove ${item.label}`,
+        ariaLabel: `Remove ${item.label}`, innerHTML: trashIcon,
+        onclick: () => {
+          if (!confirm(`Remove ${item.label}? Its stored data will be deleted.`)) return;
+          endPreview(true);
+          removeVariant(item);
+          apply();
+          render();
+          const next = item.source?.startsWith('file:') ? 'Upload the .vsix again' : 'Reinstall';
+          status(`Removed ${item.label}. ${next} to restore its data.`);
+        },
+      });
       return element('li', {
         className: active ? 'vsix-active' : '',
         onmouseenter: () => {
@@ -1348,7 +1416,7 @@
           }, 500);
         },
         onmouseleave: () => endPreview(true),
-      }, toggle);
+      }, toggle, ...(active ? [] : [remove]), ...(item.type === 'color' ? [swatches(item)] : item.type === 'icon' ? [iconSamples(item)].filter(Boolean) : []));
     };
 
     let lastSlot = effective();
@@ -1508,6 +1576,25 @@
       return null;
     };
 
+    const expanded = new Set();
+    const restoreVariant = item => {
+      const items = GM_getValue('items', []);
+      const index = items.findIndex(i => i.id === item.id);
+      if (index >= 0) {
+        const { removed: _, ...rest } = items[index];
+        items[index] = rest;
+        GM_setValue('items', items);
+      }
+      render();
+      const next = item.source?.startsWith('file:') ? 'Upload the .vsix again' : 'Reinstall to download its data';
+      status(`Restored ${item.label}. ${next}.`);
+    };
+    const undoVariant = item => {
+      removeVariant(item);
+      render();
+      status(`Restoration of ${item.label} undone.`);
+    };
+
     const installedEntry = ({ items, label }) => {
       const { source, id, version, icon, timestamp } = items[0];
       const [publisher, ...rest] = id.split(':')[0].split('.');
@@ -1531,10 +1618,29 @@
       uninstall.innerHTML = trashIcon;
       const detail = element('small', { title: timestamp ? `Updated ${fullDate(timestamp)}` : '', textContent: version ? `v${version}` : '' });
       detail.dataset.progress = owner(link);
-      return element('li', {},
+      const present = items.filter(hasData);
+      const pending = items.filter(i => !hasData(i));
+      const removedCount = pending.filter(i => i.removed).length;
+      const key = owner(link);
+      const open = expanded.has(key);
+      const extra = [present.length ? element('small', {}, ...chips(present.map(i => i.type === 'icon' ? 'Icons' : i.variant === 'light' ? 'Light' : 'Dark'))) : null].filter(Boolean);
+      if (pending.length) {
+        const hint = removedCount ? `${removedCount} removed` : `${pending.length} to reinstall`;
+        extra.push(element('button', {
+          type: 'button', className: 'vsix-removed-toggle',
+          title: hint, ariaLabel: hint, ariaExpanded: String(open),
+          innerHTML: `${removedCount || pending.length}${trashIcon}${open ? '▾' : '▸'}`,
+          onclick: () => {
+            if (open) expanded.delete(key);
+            else expanded.add(key);
+            render();
+          },
+        }));
+      }
+      const main = element('li', {},
         iconImg(sourceIcon(source, icon)),
         element('span', { className: 'vsix-name', textContent: label, title: items.map(i => i.label).join('\n') }),
-        element('small', {}, ...chips(items.map(i => i.type === 'icon' ? 'Icons' : i.variant === 'light' ? 'Light' : 'Dark'))),
+        ...extra,
         detail,
         ...(local ? [] : [openLink(page, label)]),
         ...(latest && version && latest !== version
@@ -1542,6 +1648,13 @@
           : []),
         ...(local ? [] : [control({ innerHTML: syncIcon, className: 'vsix-remove vsix-reinstall', title: 'Reinstall', ariaLabel: `Reinstall ${label}` }, () => install(link, false))]),
         uninstall);
+      const subrows = open ? pending.map(item => element('li', { className: 'vsix-subrow' },
+        element('span', { className: 'vsix-name', textContent: item.label }),
+        ...(item.removed
+          ? [element('button', { type: 'button', textContent: 'Restore', onclick: () => restoreVariant(item) })]
+          : [element('small', { textContent: 'Reinstall to restore' }),
+            element('button', { type: 'button', textContent: 'Undo', onclick: () => undoVariant(item) })]))) : [];
+      return [main, ...subrows];
     };
 
     const grouped = () => {
@@ -1559,7 +1672,7 @@
       const installed = [...groups.values()]
         .map(items => ({ items, label: items[0].extension || [...new Set(items.map(i => i.label))].join(', ') }))
         .filter(g => [g.label, ...g.items.map(i => i.label)].some(text => text.toLowerCase().includes(query)))
-        .map(installedEntry);
+        .flatMap(installedEntry);
       const others = browse.results
         .filter(e => !ownedBy(extensionPage(e)).length)
         .map(e => entry(e.displayName || e.name, e.downloadCount || 0, e.namespace,
@@ -1579,7 +1692,7 @@
       $('[data-find]').hidden = !finding;
       $('form').hidden = !finding;
       $('[data-check]').hidden = !(finding && view === 'installed');
-      const count = kind => GM_getValue('items', []).filter(i => (i.type === 'icon' ? 'icon' : i.variant) === kind).length;
+      const count = kind => GM_getValue('items', []).filter(hasData).filter(i => (i.type === 'icon' ? 'icon' : i.variant) === kind).length;
       const views = finding
         ? [['installed', 'Installed', grouped().size], ['available', 'Browse']]
         : [['light', 'Light', count('light')], ['dark', 'Dark', count('dark')], ['icon', 'Icons', count('icon')]];
@@ -1632,6 +1745,7 @@
       shown = '';
       const query = search.value.toLowerCase();
       const items = GM_getValue('items', [])
+        .filter(hasData)
         .filter(i => (i.type === 'icon' ? 'icon' : i.variant) === tab && i.label.toLowerCase().includes(query));
       items.sort((a, b) => (GM_getValue(slot(b)) === b.id) - (GM_getValue(slot(a)) === a.id));
       const rows = items.map(row);
