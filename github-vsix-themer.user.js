@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         GitHub VSIX Themer
 // @namespace    https://github.com/ralphocdol/github-vsix-themer
-// @version      2.4.3
+// @version      2.4.4
 // @description  Apply VS Code color themes and file icons to GitHub from Open VSX or .vsix files.
 // @author       Ralph
 // @license      GPL-3.0-or-later
@@ -493,6 +493,7 @@
   const externalLinkIcon = '<svg viewBox="0 0 16 16" width="16" height="16" fill="currentColor" aria-hidden="true"><path d="M3.75 2h3.5a.75.75 0 0 1 0 1.5h-3.5a.25.25 0 0 0-.25.25v8.5c0 .138.112.25.25.25h8.5a.25.25 0 0 0 .25-.25v-3.5a.75.75 0 0 1 1.5 0v3.5A1.75 1.75 0 0 1 12.25 14h-8.5A1.75 1.75 0 0 1 2 12.25v-8.5C2 2.784 2.784 2 3.75 2Zm6.854-1h4.146a.25.25 0 0 1 .25.25v4.146a.25.25 0 0 1-.427.177L13.03 4.03 9.28 7.78a.751.751 0 0 1-1.042-.018.751.751 0 0 1-.018-1.042l3.75-3.75-1.543-1.543A.25.25 0 0 1 10.604 1Z"/></svg>';
   const syncIcon = '<svg viewBox="0 0 16 16" width="16" height="16" fill="currentColor" aria-hidden="true"><path d="M1.705 8.005a.75.75 0 0 1 .834.656 5.5 5.5 0 0 0 9.592 2.97l-1.204-1.204a.25.25 0 0 1 .177-.427h3.646a.25.25 0 0 1 .25.25v3.646a.25.25 0 0 1-.427.177l-1.38-1.38A7.002 7.002 0 0 1 1.05 8.84a.75.75 0 0 1 .656-.834ZM8 2.5a5.487 5.487 0 0 0-4.131 1.869l1.204 1.204A.25.25 0 0 1 4.896 6H1.25A.25.25 0 0 1 1 5.75V2.104a.25.25 0 0 1 .427-.177l1.38 1.38A7.002 7.002 0 0 1 14.95 7.16a.75.75 0 0 1-1.49.178A5.5 5.5 0 0 0 8 2.5Z"/></svg>';
   const checkIcon = '<svg viewBox="0 0 16 16" width="16" height="16" fill="currentColor" aria-hidden="true"><path d="M13.78 4.22a.75.75 0 0 1 0 1.06l-7.25 7.25a.75.75 0 0 1-1.06 0L2.22 9.28a.751.751 0 0 1 .018-1.042.751.751 0 0 1 1.042-.018L6 10.94l6.72-6.72a.75.75 0 0 1 1.06 0Z"/></svg>';
+  const pencilIcon = '<svg viewBox="0 0 16 16" width="16" height="16" fill="currentColor" aria-hidden="true"><path d="M11.013 1.427a1.75 1.75 0 0 1 2.474 0l1.086 1.086a1.75 1.75 0 0 1 0 2.474l-8.61 8.61c-.21.21-.47.364-.756.445l-3.251.93a.75.75 0 0 1-.927-.928l.929-3.25c.081-.286.235-.547.445-.758l8.61-8.61Zm.176 4.823L9.75 4.81l-6.286 6.287a.25.25 0 0 0-.064.108l-.558 1.953l1.953-.558a.25.25 0 0 0 .108-.064Zm1.238-3.763a.25.25 0 0 0 0-.354L10.811 3.75l1.439 1.44l1.263-1.263a.25.25 0 0 0 0-.354Z"/></svg>';
 
   function exportBackup() {
     if (!confirm('Export your themes and settings as a backup file?')) return;
@@ -825,6 +826,36 @@
           font-weight: 600;
           border-bottom-color: var(--underlineNav-borderColor-active, #fd8c73);
         }
+        nav[data-views] .vsix-delete-toggle {
+          flex: 0 0 32px;
+          width: 32px;
+          height: 32px;
+          margin: 0 0 0 auto;
+          padding: 0;
+          box-sizing: border-box;
+          display: inline-flex;
+          align-items: center;
+          justify-content: center;
+          border-bottom-color: transparent;
+          border-radius: var(--borderRadius-medium,.375rem);
+          color: var(--fgColor-muted, #666);
+        }
+        nav[data-views] .vsix-delete-toggle:hover {
+          color: var(--fgColor-default, #222);
+          background: transparent;
+          border-bottom-color: transparent;
+        }
+        nav[data-views] .vsix-delete-toggle[aria-pressed="true"] {
+          color: var(--bgColor-accent-emphasis, #0969da);
+          background: var(--bgColor-accent-emphasis, #0969da);
+          color: var(--button-primary-fgColor-rest, #fff);
+          border-color: var(--bgColor-accent-emphasis, #0969da);
+        }
+        .vsix-delete-toggle svg {
+          display: block;
+          width: 16px;
+          height: 16px;
+        }
         .vsix-count {
           font: inherit;
           font-size: var(--text-body-size-small,.75rem);
@@ -1074,6 +1105,9 @@
         .vsix-remove:hover {
           color: var(--fgColor-danger, #d1242f);
         }
+        .vsix-hide-delete .vsix-remove {
+          display: none;
+        }
         .vsix-removed-toggle {
           display: inline-flex;
           gap: 2px;
@@ -1224,6 +1258,16 @@
           }
           .vsix-header-top, nav, .vsix-bar {
             flex-wrap: unset;
+          }
+          nav[data-views] button {
+            gap: 6px;
+            padding-left: 10px;
+            padding-right: 10px;
+          }
+          nav[data-views] .vsix-delete-toggle {
+            flex-basis: 28px;
+            width: 28px;
+            height: 28px;
           }
           footer form input[type="url"] {
             box-sizing: border-box;
@@ -1461,6 +1505,7 @@
     const chips = kinds => ['Light', 'Dark', 'Icons'].filter(k => kinds.includes(k)).map(k => element('em', { textContent: k }));
     const newest = new Map();
     let view = GM_getValue('items', []).length ? 'installed' : 'available';
+    const themesUI = { deleteVisible: false };
     let timer;
     let latest = 0;
     let loading = false;
@@ -1752,6 +1797,27 @@
           fill();
         }
       });
+      list.classList.toggle('vsix-hide-delete', !finding && !themesUI.deleteVisible);
+      if (!finding) {
+        const deleteToggle = element('button', {
+          type: 'button',
+          className: 'vsix-delete-toggle',
+          ariaPressed: String(themesUI.deleteVisible),
+          title: themesUI.deleteVisible ? 'Hide delete buttons' : 'Show delete buttons',
+          ariaLabel: themesUI.deleteVisible ? 'Hide delete buttons' : 'Show delete buttons',
+          innerHTML: pencilIcon,
+          onclick: event => {
+            themesUI.deleteVisible = !themesUI.deleteVisible;
+            list.classList.toggle('vsix-hide-delete', !themesUI.deleteVisible);
+            const button = event.currentTarget;
+            const label = themesUI.deleteVisible ? 'Hide delete buttons' : 'Show delete buttons';
+            button.setAttribute('aria-pressed', String(themesUI.deleteVisible));
+            button.title = label;
+            button.setAttribute('aria-label', label);
+          },
+        });
+        $('[data-views]').append(deleteToggle);
+      }
       $('[data-full]').checked = GM_getValue('full', true);
       const settingsMenu = $('[data-settings]');
       settingsMenu.querySelectorAll('[data-mode]').forEach(btn => {
