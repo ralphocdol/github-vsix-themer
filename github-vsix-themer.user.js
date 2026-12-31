@@ -1989,6 +1989,25 @@
     label.append(pill);
   }
 
+  function dismissMenu(entry) {
+    const popover = entry.closest('[popover]');
+    if (popover) {
+      try { popover.hidePopover(); } catch { /* popover already hidden */ }
+    }
+    const dialog = entry.closest('dialog, [role="dialog"]');
+    const closeControl = dialog?.querySelector('button[aria-label^="Close" i], [data-close-dialog], button.js-details-target');
+    if (closeControl) closeControl.click();
+    else if (dialog?.tagName === 'DIALOG' && dialog.open && typeof dialog.close === 'function') dialog.close();
+    const details = entry.closest('details[open]');
+    details?.querySelector('summary')?.click();
+    // Primer/React overlays close on Escape; dispatching from the item bubbles to their listener.
+    if (entry.isConnected) {
+      entry.dispatchEvent(new KeyboardEvent('keydown', {
+        key: 'Escape', code: 'Escape', bubbles: true, cancelable: true,
+      }));
+    }
+  }
+
   function addGistEntry() {
     if (document.querySelector('[data-vsix-entry]')) return;
     const profile = [...document.querySelectorAll('[role="menu"] a.ActionListContent')]
@@ -2006,7 +2025,7 @@
     addVersionPill(label);
     link.onclick = event => {
       event.preventDefault();
-      entry.closest('[popover]')?.hidePopover();
+      dismissMenu(entry);
       openPanel();
     };
     profile.after(entry);
@@ -2041,7 +2060,7 @@
     target.style.cursor = 'pointer';
     const activate = event => {
       event.preventDefault();
-      item.closest('[role="dialog"], dialog')?.querySelector('button[aria-label^="Close"]')?.click();
+      dismissMenu(entry);
       openPanel();
     };
     target.addEventListener('click', activate);
