@@ -449,12 +449,15 @@
     const css = typeof data === 'string' ? data : `${data.base || ''}${data.extra || ''}`;
     const colors = data.swatch?.length >= keys.length ? data.swatch
       : keys.map(key => css.match(new RegExp(`--${key}:([^;!}]+)`))?.[1]);
-    const [bg, ...dots] = colors.filter(Boolean);
+    const [bg, ...dots] = colors
+      .map((color, i) => ({ color, key: keys[i] }))
+      .filter(({ color }) => color);
     const box = element('b', { className: 'vsix-swatches' });
-    if (bg) box.style.background = bg;
-    if (dots[0]) box.style.color = dots[0];
-    box.append(...dots.map(color => {
+    if (bg) box.style.background = bg.color;
+    if (dots[0]) box.style.color = dots[0].color;
+    box.append(...dots.map(({ color, key }) => {
       const dot = element('em');
+      if (key) dot.dataset.key = key;
       dot.style.background = color;
       return dot;
     }));
@@ -465,9 +468,9 @@
     const data = GM_getValue(`data:${item.id}`);
     if (!data?.images) return null;
     const set = data.dark || data;
-    const picks = [set.file, set.folder, set.folderExpanded];
+    const picks = ['license'];
     for (const map of ['fileExtensions', 'fileNames', 'languageIds']) {
-      for (const key of ['md', 'license', 'json', 'html', 'css', 'py', 'go']) {
+      for (const key of ['markdown', 'json', 'html', 'css', 'py', 'go', 'rs']) {
         if (set[map]?.[key]) picks.push(set[map][key]);
       }
     }
@@ -478,7 +481,7 @@
       if (!src || seen.has(src)) continue;
       seen.add(src);
       srcs.push(src);
-      if (srcs.length === 6) break;
+      if (srcs.length === 5) break;
     }
     if (!srcs.length) return null;
     return element('b', { className: 'vsix-samples', title: 'Preview icons' }, ...srcs.map(src => element('img', { src, alt: '', loading: 'lazy' })));
