@@ -1231,6 +1231,23 @@
           footer label {
             flex-basis: 100%;
           }
+          .vsix-info {
+            position: static;
+          }
+          footer form {
+            position: relative;
+          }
+          .vsix-links {
+            left: 0;
+            right: auto;
+            bottom: 100%;
+            box-sizing: border-box;
+            min-width: 0;
+            width: max-content;
+            max-width: 100%;
+            white-space: normal;
+            overflow-wrap: anywhere;
+          }
           li {
             flex-wrap: wrap;
           }
