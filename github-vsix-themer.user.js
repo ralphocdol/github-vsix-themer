@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         GitHub VSIX Themer
 // @namespace    https://github.com/ralphocdol/github-vsix-themer
-// @version      2.4.5
+// @version      2.4.6
 // @description  Apply VS Code color themes and file icons to GitHub from Open VSX or .vsix files.
 // @author       Ralph
 // @license      GPL-3.0-or-later
@@ -862,6 +862,9 @@
           width: 16px;
           height: 16px;
         }
+        .vsix-choice-icon {
+          display: inline-flex;
+        }
         .vsix-count {
           font: inherit;
           font-size: var(--text-body-size-small,.75rem);
@@ -1472,8 +1475,9 @@
     };
     list.addEventListener('mouseleave', () => endPreview(true));
 
-    const choices = (nav, options, current, pick) => nav.replaceChildren(...options.map(([value, text, count]) =>
+    const choices = (nav, options, current, pick) => nav.replaceChildren(...options.map(([value, text, count, icon]) =>
       element('button', { type: 'button', ariaPressed: String(value === current), onclick: () => pick(value) },
+        ...(icon == null ? [] : [element('span', { className: 'vsix-choice-icon', innerHTML: icon })]),
         text,
         ...(count == null ? [] : [element('span', { className: 'vsix-count', textContent: String(count) })]))));
 
@@ -1830,7 +1834,11 @@
       const count = kind => GM_getValue('items', []).filter(hasData).filter(i => (i.type === 'icon' ? 'icon' : i.variant) === kind).length;
       const views = finding
         ? [['installed', 'Installed', grouped().size], ['available', 'Browse']]
-        : [['light', 'Light', count('light')], ['dark', 'Dark', count('dark')], ['icon', 'Icons', count('icon')]];
+        : [
+            ['light', kindMeta.light.label, count('light'), kindMeta.light.icon],
+            ['dark', kindMeta.dark.label, count('dark'), kindMeta.dark.icon],
+            ['icon', kindMeta.icons.label, count('icon'), kindMeta.icons.icon],
+        ];
       choices($('[data-views]'), views, finding ? view : tab, value => {
         if (finding) view = value;
         else tab = lastSlot = value;
