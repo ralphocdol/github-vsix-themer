@@ -1249,6 +1249,11 @@
         .vsix-pick-check svg {
           display: block;
         }
+        .vsix-pick .vsix-item-size {
+          flex: none;
+          color: var(--fgColor-muted, #666);
+          white-space: nowrap;
+        }
         .vsix-logo {
           width: 24px;
           height: 24px;
@@ -1519,10 +1524,21 @@
           ...(count == null ? [] : [element('span', { className: 'vsix-count', textContent: String(count) })]))));
     };
 
+    const formatBytes = bytes => {
+      if (bytes < 1024) return `${bytes} B`;
+      const kb = bytes / 1024;
+      if (kb < 1024) return `${kb >= 100 ? Math.round(kb) : kb.toFixed(1)} KB`;
+      const mb = kb / 1024;
+      return `${mb >= 10 ? mb.toFixed(1) : mb.toFixed(2)} MB`;
+    };
+
     const row = item => {
       const active = GM_getValue(slot(item)) === item.id;
       const check = element('i', { className: 'vsix-pick-check' });
       if (active) check.innerHTML = checkIcon;
+      const iconData = item.type === 'icon' ? GM_getValue(`data:${item.id}`) : null;
+      const bytes = iconData ? new TextEncoder().encode(JSON.stringify(iconData)).length : 0;
+      const size = bytes ? element('small', { className: 'vsix-item-size', textContent: formatBytes(bytes), title: `${bytes.toLocaleString()} bytes` }) : null;
       const toggle = element('button', {
         type: 'button', className: 'vsix-pick', title: item.label, ariaPressed: String(active),
         onclick: () => {
@@ -1535,6 +1551,7 @@
         },
       },
         element('span', { className: 'vsix-name', textContent: item.label }),
+        ...(size ? [size] : []),
         check);
       const remove = element('button', {
         type: 'button', className: 'vsix-icon-action vsix-remove', title: `Remove ${item.label}`,
