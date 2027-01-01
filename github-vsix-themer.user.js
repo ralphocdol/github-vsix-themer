@@ -501,15 +501,19 @@
     icons: { label: 'Icons', icon: '<svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M1.5 3.25c0-.966.784-1.75 1.75-1.75h2.5c.966 0 1.75.784 1.75 1.75v2.5A1.75 1.75 0 0 1 5.75 7.5h-2.5A1.75 1.75 0 0 1 1.5 5.75Zm7 0c0-.966.784-1.75 1.75-1.75h2.5c.966 0 1.75.784 1.75 1.75v2.5a1.75 1.75 0 0 1-1.75 1.75h-2.5A1.75 1.75 0 0 1 8.5 5.75Zm-7 7c0-.966.784-1.75 1.75-1.75h2.5c.966 0 1.75.784 1.75 1.75v2.5a1.75 1.75 0 0 1-1.75 1.75h-2.5a1.75 1.75 0 0 1-1.75-1.75Zm7 0c0-.966.784-1.75 1.75-1.75h2.5c.966 0 1.75.784 1.75 1.75v2.5a1.75 1.75 0 0 1-1.75 1.75h-2.5a1.75 1.75 0 0 1-1.75-1.75ZM3.25 3a.25.25 0 0 0-.25.25v2.5c0 .138.112.25.25.25h2.5A.25.25 0 0 0 6 5.75v-2.5A.25.25 0 0 0 5.75 3Zm7 0a.25.25 0 0 0-.25.25v2.5c0 .138.112.25.25.25h2.5a.25.25 0 0 0 .25-.25v-2.5a.25.25 0 0 0-.25-.25Zm-7 7a.25.25 0 0 0-.25.25v2.5c0 .138.112.25.25.25h2.5a.25.25 0 0 0 .25-.25v-2.5a.25.25 0 0 0-.25-.25Zm7 0a.25.25 0 0 0-.25.25v2.5c0 .138.112.25.25.25h2.5a.25.25 0 0 0 .25-.25v-2.5a.25.25 0 0 0-.25-.25Z"/></svg>' },
   };
 
-  function exportBackup() {
-    if (!confirm('Export your themes and settings as a backup file?')) return;
+  function exportBackup(activeOnly = false) {
+    const message = activeOnly
+      ? 'Export only your active themes as a backup file? Other themes will be marked as removed.'
+      : 'Export your themes and settings as a backup file?';
+    if (!confirm(message)) return;
     const items = GM_getValue('items', []);
+    const inUse = item => GM_getValue(slot(item)) === item.id;
     const icons = {};
     const clean = items.map(item => {
-      if (!item.source) return item;
-      const icon = sourceIcon(item.source, item.icon);
+      const icon = item.source ? sourceIcon(item.source, item.icon) : undefined;
       if (icon) icons[owner(item.source)] = icon;
       const { icon: _, ...rest } = item;
+      if (activeOnly && !inUse(item)) return { ...rest, removed: true };
       return rest;
     });
     const backup = {
@@ -517,6 +521,7 @@
       items: clean,
       ...(Object.keys(icons).length ? { icons } : {}),
       data: Object.fromEntries(items.flatMap(i => {
+        if (activeOnly && !inUse(i)) return [];
         const data = GM_getValue(`data:${i.id}`);
         return data === undefined ? [] : [[i.id, data]];
       })),
@@ -531,20 +536,55 @@
     setTimeout(() => URL.revokeObjectURL(url), 10000);
   }
 
-  async function restoreBackup(file) {
+  async function restoreBackup(file, clean = false) {
     const backup = JSON.parse(await file.text());
     if (backup.app !== 'github-vsix-themer' || !Array.isArray(backup.items)) throw new Error('Not a themes backup file');
-    const items = new Map(GM_getValue('items', []).map(i => [i.id, i]));
+    const settingsKeys = ['mode', 'full', 'icon', 'color-light', 'color-dark'];
+    const oldItems = GM_getValue('items', []);
+    const items = clean ? new Map() : new Map(oldItems.map(i => [i.id, i]));
+    const dataWrites = new Map();
+    const iconWrites = new Map();
+
     for (const item of backup.items) {
-      if (!backup.data?.[item.id]) continue;
-      GM_setValue(`data:${item.id}`, backup.data[item.id]);
+      const data = backup.data?.[item.id];
+      if (data !== undefined) dataWrites.set(item.id, data);
+      else if (!clean) continue;
       const icon = item.icon || backup.icons?.[item.source ? owner(item.source) : ''];
-      if (icon && item.source) GM_setValue(iconKey(item.source), icon);
+      if (icon && item.source) iconWrites.set(owner(item.source), icon);
       const { icon: _, ...rest } = item;
       items.set(item.id, item.source ? rest : item);
     }
-    GM_setValue('items', [...items.values()]);
-    for (const [key, value] of Object.entries(backup.settings || {})) GM_setValue(key, value);
+
+    if (clean) {
+      const keepOwners = new Set([...items.values()].filter(i => i.source).map(i => owner(i.source)));
+      for (const item of oldItems) {
+        if (!dataWrites.has(item.id)) await GM_deleteValue(`data:${item.id}`);
+        if (item.source && !keepOwners.has(owner(item.source))) await GM_deleteValue(iconKey(item.source));
+      }
+      for (const item of backup.items) {
+        if (!dataWrites.has(item.id)) await GM_deleteValue(`data:${item.id}`);
+      }
+      for (const key of settingsKeys) {
+        if (backup.settings?.[key] === undefined) await GM_deleteValue(key);
+      }
+      await GM_deleteValue('color');
+      await GM_deleteValue('checks');
+    }
+
+    for (const [id, data] of dataWrites) await GM_setValue(`data:${id}`, data);
+    for (const [key, icon] of iconWrites) await GM_setValue(iconKey(key), icon);
+    const restoredItems = [...items.values()];
+    await GM_setValue('items', restoredItems);
+    for (const [key, value] of Object.entries(backup.settings || {})) await GM_setValue(key, value);
+
+    // Some managers serve a stale in-memory value cache immediately after a
+    // large write burst; read back and rewrite anything missing before the UI
+    // re-renders, so a page reload is not required.
+    for (const [id, data] of dataWrites) {
+      if (GM_getValue(`data:${id}`) === undefined) await GM_setValue(`data:${id}`, data);
+    }
+    if (GM_getValue('items', []).length !== restoredItems.length) await GM_setValue('items', restoredItems);
+
     mode = GM_getValue('mode', 'auto');
   }
 
@@ -1425,7 +1465,9 @@
                   </label>
                   <div class="vsix-menu-sep" role="separator"></div>
                   <button type="button" class="vsix-menu-item" role="menuitem" data-export>Export backup</button>
-                  <button type="button" class="vsix-menu-item" role="menuitem" data-restore>Restore backup</button>
+                  <button type="button" class="vsix-menu-item" role="menuitem" data-export-active>Export active themes only</button>
+                  <button type="button" class="vsix-menu-item" role="menuitem" data-restore>Merge Restore backup</button>
+                  <button type="button" class="vsix-menu-item" role="menuitem" data-restore-clean>Full Restore backup</button>
                   <input type="file" accept=".json" data-restore-file hidden>
                   <div class="vsix-menu-sep" role="separator"></div>
                   <a class="vsix-menu-item vsix-menu-link" role="menuitem" href="https://github.com/ralphocdol/github-vsix-themer" target="_blank" rel="noopener">
@@ -1584,6 +1626,7 @@
     let lastSlot = effective();
     const busy = new Map();
     const updates = { pending: 0, manual: false, failed: false };
+    let checkToken = 0;
     const paint = () => {
       root.querySelectorAll('[data-progress]').forEach(node => {
         if (busy.has(node.dataset.progress)) node.textContent = busy.get(node.dataset.progress);
@@ -1721,11 +1764,13 @@
         }
       }
       if (newest.get(key) === 'pending') return null;
+      const token = checkToken;
       newest.set(key, 'pending');
       updates.pending++;
       paint();
       request(page.replace('/extension/', '/api/'), 'json')
         .then(async info => {
+          if (token !== checkToken) return;
           const version = info.version || null;
           newest.set(key, version);
           GM_setValue('checks', { ...GM_getValue('checks', {}), [key]: { at: Date.now(), version } });
@@ -1733,6 +1778,7 @@
           if (icon) {
             try { icon = dataUri(new Uint8Array(await request(icon, 'arraybuffer')), icon); } catch { icon = undefined; }
           }
+          if (token !== checkToken) return;
           if (icon) GM_setValue(`icon:${key}`, icon);
           const items = GM_getValue('items', []);
           let changed = false;
@@ -1746,12 +1792,14 @@
           render();
         })
         .catch(() => {
+          if (token !== checkToken) return;
           newest.delete(key);
           GM_setValue('checks', { ...GM_getValue('checks', {}), [key]: { at: Date.now(), version: hit?.version || null } });
           if (updates.manual) updates.failed = true;
           status('Could not check some themes for updates');
         })
         .finally(() => {
+          if (token !== checkToken) return;
           updates.pending--;
           paint();
           if (updates.pending || !updates.manual) return;
@@ -2005,6 +2053,7 @@
       apply();
     };
     const picker = $('[data-restore-file]');
+    let restoreMode = 'merge';
     $('[data-check]').onclick = () => {
       const store = GM_getValue('checks', {});
       for (const items of grouped().values()) {
@@ -2036,19 +2085,37 @@
       }
       button.disabled = false;
     };
-    $('[data-export]').onclick = exportBackup;
-    $('[data-restore]').onclick = () => picker.click();
+    $('[data-export]').onclick = () => exportBackup(false);
+    $('[data-export-active]').onclick = () => exportBackup(true);
+    $('[data-restore]').onclick = () => { restoreMode = 'merge'; picker.click(); };
+    $('[data-restore-clean]').onclick = () => { restoreMode = 'clean'; picker.click(); };
     picker.onchange = async () => {
+      const file = picker.files?.[0];
+      picker.value = '';
+      if (!file) return;
+      const clean = restoreMode === 'clean';
       try {
-        if (!confirm('Restore this backup? It overwrites matching themes and your settings.')) return void (picker.value = '');
-        await restoreBackup(picker.files[0]);
+        const message = clean
+          ? 'Clean restore this backup? This removes your current themes/settings and restores from the file.'
+          : 'Restore this backup? It merges into your current data and overwrites matching themes/settings.';
+        if (!confirm(message)) return;
+        clearTimeout(timer);
+        clearTimeout(hoverTimer);
+        latest++;
+        checkToken++;
+        preview = null;
+        Object.assign(browse, { results: [], total: 0, queried: '', search: '', note: '', scrollTop: 0 });
+        await restoreBackup(file, clean);
+        mode = GM_getValue('mode', 'auto');
+        migrate();
         apply();
-        render();
-        status('Restored', true);
+        dialog.close();
+        await new Promise(resolve => setTimeout(resolve, 60));
+        openPanel();
+        status(clean ? 'Restored from clean backup' : 'Restored', true);
       } catch (e) {
         status(e.message);
       }
-      picker.value = '';
     };
     $('[data-close]').onclick = () => dialog.close();
     dialog.onclick = event => { if (event.target === dialog) dialog.close(); };
