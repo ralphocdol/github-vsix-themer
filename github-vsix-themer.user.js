@@ -652,11 +652,24 @@
           box-shadow: none;
           outline: none;
         }
+        .vsix-search input::-webkit-search-cancel-button {
+          display: none;
+        }
         .vsix-search input::placeholder, .vsix-link-field input::placeholder {
           color: var(--fgColor-muted, #666);
         }
         .vsix-search svg, .vsix-link-field svg {
           flex: 0 0 auto;
+        }
+        .vsix-clear {
+          padding: 0;
+          color: var(--fgColor-muted, #666);
+        }
+        .vsix-clear:hover {
+          color: var(--fgColor-default, #222);
+        }
+        .vsix-clear[hidden] {
+          display: none;
         }
         button {
           -webkit-user-select: none;
@@ -1420,6 +1433,9 @@
               <label class="vsix-search">
                 <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M10.68 11.74a6 6 0 0 1-7.922-8.982 6 6 0 0 1 8.982 7.922l3.04 3.04a.749.749 0 0 1-.326 1.275.749.749 0 0 1-.734-.215ZM11.5 7a4.499 4.499 0 1 0-8.997 0A4.499 4.499 0 0 0 11.5 7Z"/></svg>
                 <input type="search" aria-label="Search installed" placeholder="Search installed">
+                <button type="button" class="vsix-plain vsix-clear" aria-label="Clear search" hidden>
+                  <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M2.343 13.657A8 8 0 1 1 13.658 2.343 8 8 0 0 1 2.343 13.657ZM6.03 4.97a.751.751 0 0 0-1.042.018.751.751 0 0 0-.018 1.042L6.94 8 4.97 9.97a.749.749 0 0 0 .326 1.275.749.749 0 0 0 .734-.215L8 9.06l1.97 1.97a.749.749 0 0 0 1.275-.326.749.749 0 0 0-.215-.734L9.06 8l1.97-1.97a.749.749 0 0 0-.326-1.275.749.749 0 0 0-.734.215L8 6.94Z"></path></svg>
+                </button>
               </label>
             </div>
             <nav data-views></nav>
@@ -1455,7 +1471,10 @@
     const dialog = $('dialog');
     const list = $('ul');
     const search = $('input[type="search"]');
+    const clearSearch = $('.vsix-clear');
     search.value = browse.search;
+    const syncSearch = () => { clearSearch.hidden = !search.value; };
+    syncSearch();
     const links = $('.vsix-links');
     for (const host of connects) links.append(element('span', { textContent: host }));
     const menus = () => [...dialog.querySelectorAll('details.vsix-mode')];
@@ -1898,6 +1917,7 @@
         if (tab === 'find') browse.search = search.value;
         tab = value === 'find' ? 'find' : lastSlot;
         search.value = tab === 'find' ? browse.search : '';
+        syncSearch();
         clearTimeout(timer);
         if (tab === 'find') {
           if (search.value !== browse.queried || (!browse.results.length && !browse.note)) find();
@@ -1939,11 +1959,18 @@
     $('.vsix-toast button').onclick = () => status('');
     list.onscroll = fill;
     search.oninput = () => {
+      syncSearch();
       if (tab === 'find') browse.search = search.value;
       if (tab === 'find' && view === 'available') latest++;
       clearTimeout(timer);
       if (tab === 'find' && view === 'available') timer = setTimeout(() => find(), 400);
       else render();
+    };
+    clearSearch.onclick = () => {
+      if (!search.value) return;
+      search.value = '';
+      search.oninput();
+      search.focus();
     };
     $('[data-full]').onchange = event => {
       GM_setValue('full', event.target.checked);
