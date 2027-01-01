@@ -658,6 +658,10 @@
         .vsix-search svg, .vsix-link-field svg {
           flex: 0 0 auto;
         }
+        button {
+          -webkit-user-select: none;
+          user-select: none;
+        }
         button, select {
           cursor: pointer;
           white-space: nowrap;
@@ -965,6 +969,8 @@
           display: flex;
           gap: 4px;
           align-items: center;
+          min-width: 4.208rem;
+          justify-content: space-evenly;
           padding: 6px 8px;
           border-radius: 999px;
           border: 1px solid color-mix(in srgb, currentColor 40%, transparent);
@@ -1121,11 +1127,16 @@
           color: inherit;
           text-decoration: none;
           line-height: 1;
-          flex: 0 0 34px;
           align-self: center;
           margin: 0;
           border-radius: 0;
           box-sizing: border-box;
+        }
+        .vsix-link {
+          flex: 0 0 25px;
+        }
+        .vsix-remove {
+          flex: 0 0 45px;
         }
         .vsix-remove:hover {
           color: var(--fgColor-danger, #d1242f);
