@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         GitHub VSIX Themer
 // @namespace    https://github.com/ralphocdol/github-vsix-themer
-// @version      2.4.7
+// @version      2.4.8
 // @description  Apply VS Code color themes and file icons to GitHub from Open VSX or .vsix files.
 // @author       Ralph
 // @license      GPL-3.0-or-later
@@ -1230,7 +1230,7 @@
           align-items: center;
           gap: 6px;
         }
-        .vsix-name-row .vsix-name {
+        .vsix-list > li .vsix-name-row .vsix-name {
           flex: 0 1 auto;
         }
         .vsix-name-row small {
@@ -1362,6 +1362,9 @@
           .vsix-list > li.vsix-installed-entry > .vsix-name-row,
           .vsix-list > li.vsix-browse-entry > .vsix-name {
             flex-basis: calc(100% - 44px);
+          }
+          .vsix-list > li.vsix-installed-entry > .vsix-name-row > small {
+            margin-left: auto;
           }
           .vsix-installed-entry > .vsix-removed-toggle,
           .vsix-installed-entry > .vsix-link,
