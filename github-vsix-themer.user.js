@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         GitHub VSIX Themer
 // @namespace    https://github.com/ralphocdol/github-vsix-themer
-// @version      2.4.8
+// @version      2.5.0
 // @description  Apply VS Code color themes and file icons to GitHub from Open VSX or .vsix files.
 // @author       Ralph
 // @license      GPL-3.0-or-later
@@ -470,7 +470,7 @@
     const set = data.dark || data;
     const picks = ['license'];
     for (const map of ['fileExtensions', 'fileNames', 'languageIds']) {
-      for (const key of ['markdown', 'json', 'html', 'css', 'py', 'go', 'rs']) {
+      for (const key of ['markdown', 'html', 'css', 'py', 'go', 'json', 'rs']) {
         if (set[map]?.[key]) picks.push(set[map][key]);
       }
     }
@@ -481,7 +481,7 @@
       if (!src || seen.has(src)) continue;
       seen.add(src);
       srcs.push(src);
-      if (srcs.length === 5) break;
+      if (srcs.length === 4) break;
     }
     if (!srcs.length) return null;
     return element('b', { className: 'vsix-samples', title: 'Preview icons' }, ...srcs.map(src => element('img', { src, alt: '', loading: 'lazy' })));
@@ -516,8 +516,10 @@
       if (activeOnly && !inUse(item)) return { ...rest, removed: true };
       return rest;
     });
+    const exportedAt = new Date();
     const backup = {
       app: 'github-vsix-themer',
+      timestamp: exportedAt.toISOString(),
       items: clean,
       ...(Object.keys(icons).length ? { icons } : {}),
       data: Object.fromEntries(items.flatMap(i => {
@@ -528,8 +530,10 @@
       settings: Object.fromEntries(['mode', 'full', 'icon', 'color-light', 'color-dark']
         .map(key => [key, GM_getValue(key)]).filter(([, value]) => value !== undefined)),
     };
+    const p2 = n => String(n).padStart(2, '0');
+    const fileStamp = `${exportedAt.getFullYear()}${p2(exportedAt.getMonth() + 1)}${p2(exportedAt.getDate())}${p2(exportedAt.getHours())}${p2(exportedAt.getMinutes())}${p2(exportedAt.getSeconds())}`;
     const url = URL.createObjectURL(new Blob([JSON.stringify(backup)], { type: 'application/json' }));
-    const link = element('a', { href: url, download: 'github-vsix-themes.json' });
+    const link = element('a', { href: url, download: `github-vsix-themes-${fileStamp}.json` });
     document.body.append(link);
     link.click();
     link.remove();
@@ -1210,6 +1214,8 @@
           font-size: var(--text-body-size-small,.75rem);
           color: var(--fgColor-muted, #666);
           white-space: nowrap;
+          min-width: 3.3rem;
+          justify-content: end;
         }
         .vsix-removed-toggle svg {
           width: 12px;
