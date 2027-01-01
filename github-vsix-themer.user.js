@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         GitHub VSIX Themer
 // @namespace    https://github.com/ralphocdol/github-vsix-themer
-// @version      2.4.6
+// @version      2.4.7
 // @description  Apply VS Code color themes and file icons to GitHub from Open VSX or .vsix files.
 // @author       Ralph
 // @license      GPL-3.0-or-later
@@ -574,18 +574,18 @@
           box-sizing: border-box;
           height: min(730px, 85vh);
         }
-        header, .vsix-header-top, form, nav, li, .vsix-bar, footer {
+        .vsix-header, .vsix-header-top, .vsix-install-form, .vsix-bar, .vsix-footer, .vsix-footer-main, .vsix-list > li, .vsix-nav {
           display: flex;
           gap: 10px;
           align-items: center;
         }
-        header {
+        .vsix-header {
           flex-direction: column;
           align-items: stretch;
           background: var(--bgColor-inset);
           padding: 20px 20px 0;
         }
-        .vsix-header-top, nav, .vsix-bar, footer {
+        .vsix-header-top, .vsix-nav, .vsix-bar, .vsix-footer, .vsix-footer-main {
           flex-wrap: wrap;
         }
         .vsix-header-top {
@@ -594,20 +594,20 @@
         [hidden] {
           display: none !important;
         }
-        header .vsix-title {
+        .vsix-header .vsix-title {
           flex: 1 1 140px;
           min-width: 0;
           font-size: var(--text-title-size-medium, 1.25rem);
         }
-        form, .vsix-bar {
+        .vsix-install-form, .vsix-bar {
           margin-top: 14px;
           padding: 0 20px;
         }
-        header .vsix-bar {
+        .vsix-header .vsix-bar {
           margin-top: 0;
           padding: 0;
         }
-        header nav[data-views] {
+        .vsix-header .vsix-nav[data-views] {
           margin-top: 0;
         }
         input {
@@ -820,16 +820,16 @@
           background: var(--bgColor-accent-emphasis, #0969da);
           color: var(--button-primary-fgColor-rest, #fff);
         }
-        nav button {
+        .vsix-nav button {
           display: inline-flex;
           gap: 8px;
           align-items: center;
         }
-        nav[data-views] {
+        .vsix-nav[data-views] {
           gap: 0;
           border-bottom: 1px solid var(--borderColor-muted, var(--borderColor-default, #888));
         }
-        nav[data-views] button {
+        .vsix-nav[data-views] button {
           padding: 8px 16px;
           background: none;
           border: 0;
@@ -839,17 +839,17 @@
           color: var(--fgColor-default, #222);
           font-size: var(--text-body-size-medium,.875rem);
         }
-        nav[data-views] button:hover {
+        .vsix-nav[data-views] button:hover {
           background: var(--bgColor-neutral-muted, #0001);
           border-bottom-color: var(--borderColor-neutral-muted, #8888);
         }
-        nav[data-views] button[aria-pressed="true"] {
+        .vsix-nav[data-views] button[aria-pressed="true"] {
           background: none;
           color: var(--fgColor-default, #222);
           font-weight: 600;
           border-bottom-color: var(--underlineNav-borderColor-active, #fd8c73);
         }
-        nav[data-views] .vsix-delete-toggle {
+        .vsix-nav[data-views] .vsix-delete-toggle {
           flex: 0 0 32px;
           width: 32px;
           height: 32px;
@@ -863,13 +863,12 @@
           border-radius: var(--borderRadius-medium,.375rem);
           color: var(--fgColor-muted, #666);
         }
-        nav[data-views] .vsix-delete-toggle:hover {
+        .vsix-nav[data-views] .vsix-delete-toggle:hover {
           color: var(--fgColor-default, #222);
           background: transparent;
           border-bottom-color: transparent;
         }
-        nav[data-views] .vsix-delete-toggle[aria-pressed="true"] {
-          color: var(--bgColor-accent-emphasis, #0969da);
+        .vsix-nav[data-views] .vsix-delete-toggle[aria-pressed="true"] {
           background: var(--bgColor-accent-emphasis, #0969da);
           color: var(--button-primary-fgColor-rest, #fff);
           border-color: var(--bgColor-accent-emphasis, #0969da);
@@ -944,9 +943,6 @@
         a[hidden] {
           display: none;
         }
-        form[hidden] {
-          display: none;
-        }
         .vsix-kinds {
           display: inline-flex;
           align-items: center;
@@ -1005,27 +1001,23 @@
           object-fit: contain;
           flex: 0 0 16px;
         }
-        li small {
+        .vsix-list > li small {
           color: var(--fgColor-muted, #666);
           white-space: nowrap;
         }
-        small svg {
+        .vsix-list > li small svg {
           vertical-align: -2px;
         }
-        footer {
+        .vsix-footer {
           margin-top: 14px;
           padding: 0 20px 20px;
           flex-direction: column;
           align-items: stretch;
         }
-        footer .vsix-footer-main {
-          display: flex;
-          gap: 10px;
-          align-items: center;
-          flex-wrap: wrap;
+        .vsix-footer .vsix-footer-main {
           width: 100%;
         }
-        footer label {
+        .vsix-footer .vsix-remember-label {
           flex: 1 1 220px;
           display: flex;
           gap: 8px;
@@ -1038,15 +1030,15 @@
           align-items: center;
           flex-wrap: wrap;
         }
-        footer input[type="checkbox"],
-        footer input[type="file"] {
+        .vsix-footer input[type="checkbox"],
+        .vsix-footer input[type="file"] {
           flex: none;
         }
-        footer input[type="file"] {
+        .vsix-footer input[type="file"] {
           display: none;
         }
-        footer .vsix-bar,
-        footer form {
+        .vsix-footer .vsix-bar,
+        .vsix-footer .vsix-install-form {
           width: 100%;
           margin-top: 0;
           padding: 0;
@@ -1064,9 +1056,18 @@
         }
         .vsix-links {
           display: none;
+          position: absolute;
+          right: 0;
+          z-index: 2;
           top: auto;
           bottom: calc(100% + 8px);
+          min-width: 240px;
+          margin: 0;
           padding: 10px 14px;
+          border: 1px solid var(--borderColor-default, #888);
+          border-radius: 12px;
+          background: var(--overlay-bgColor, #fff);
+          box-shadow: 0 8px 24px #0005;
           font-size: var(--text-body-size-small,.75rem);
           font-weight: var(--base-text-weight-normal,400);
           text-align: left;
@@ -1087,7 +1088,7 @@
         .vsix-links span {
           display: block;
         }
-        ul {
+        .vsix-list {
           list-style: none;
           padding: 0 20px;
           margin: 10px 0 0;
@@ -1096,25 +1097,25 @@
           overflow: auto;
           overscroll-behavior: contain;
         }
-        li {
+        .vsix-list > li {
           padding: 2px 6px;
           min-height: 44px;
           border-bottom: 1px solid var(--borderColor-default, #888);
         }
-        li:nth-child(even) {
+        .vsix-list > li:nth-child(even) {
           background: color-mix(in srgb, currentColor 6%, transparent);
         }
-        li:hover {
+        .vsix-list > li:hover {
           background: color-mix(in srgb, currentColor 12%, transparent);
         }
-        li.vsix-active {
+        .vsix-list > li.vsix-active {
           box-shadow: inset 3px 0 var(--bgColor-accent-emphasis, #0969da), 0 12px 15px -8px rgb(0 0 0 / 0.35);
           position: sticky;
           top: 0;
           z-index: 1;
           background: var(--overlay-bgColor, #fff);
         }
-        li.vsix-active:hover {
+        .vsix-list > li.vsix-active:hover {
           background: color-mix(in srgb, currentColor 12%, var(--overlay-bgColor, #fff));
         }
         .vsix-pick, .vsix-pick[aria-pressed="true"] {
@@ -1128,7 +1129,7 @@
           border: 0;
           color: inherit;
         }
-        .vsix-remove, .vsix-link {
+        .vsix-icon-action {
           display: flex;
           align-items: center;
           justify-content: center;
@@ -1144,15 +1145,19 @@
           margin: 0;
           border-radius: 0;
           box-sizing: border-box;
+          flex: 0 0 25px;
         }
         .vsix-link {
           flex: 0 0 25px;
         }
-        .vsix-remove {
+        .vsix-area-themes .vsix-remove {
           flex: 0 0 45px;
         }
         .vsix-remove:hover {
           color: var(--fgColor-danger, #d1242f);
+        }
+        .vsix-reinstall:hover {
+          color: var(--fgColor-accent, #0969da);
         }
         .vsix-hide-delete .vsix-remove {
           display: none;
@@ -1175,25 +1180,25 @@
         .vsix-removed-toggle[aria-expanded="true"] {
           color: var(--fgColor-danger, #d1242f);
         }
-        li.vsix-subrow {
+        .vsix-list > li.vsix-subrow {
           min-height: 32px;
           padding-left: 28px;
           background: none;
           font-size: var(--text-body-size-small,.75rem);
           color: var(--fgColor-muted, #666);
         }
-        li.vsix-subrow:hover {
+        .vsix-list > li.vsix-subrow:hover {
           background: color-mix(in srgb, currentColor 8%, transparent);
         }
-        li.vsix-subrow button {
+        .vsix-list > li.vsix-subrow button {
           margin-left: auto;
           padding: 3px 10px;
           font-size: inherit;
         }
-        li.vsix-subrow small {
+        .vsix-list > li.vsix-subrow small {
           margin-left: auto;
         }
-        li.vsix-subrow small + button {
+        .vsix-list > li.vsix-subrow small + button {
           margin-left: 0;
         }
         .vsix-link:hover {
@@ -1209,7 +1214,7 @@
           justify-content: center;
           box-sizing: border-box;
         }
-        li .vsix-name {
+        .vsix-list > li .vsix-name {
           flex: 1 1 120px;
           min-width: 0;
           white-space: nowrap;
@@ -1231,10 +1236,6 @@
         .vsix-name-row small {
           flex: none;
         }
-        i {
-          width: 18px;
-          font-style: normal;
-        }
         .vsix-pick-check {
           display: inline-flex;
           align-items: center;
@@ -1243,6 +1244,7 @@
           height: 16px;
           flex: 0 0 18px;
           color: var(--fgColor-accent, #0969da);
+          font-style: normal;
         }
         .vsix-pick-check svg {
           display: block;
@@ -1293,7 +1295,7 @@
           padding-right: 0;
         }
         @media (max-width: 560px) {
-          header {
+          .vsix-header {
             padding: 14px 14px 0;
             align-items: stretch;
           }
@@ -1301,12 +1303,12 @@
             position: relative;
             justify-content: center;
           }
-          header [data-close] {
+          .vsix-header [data-close] {
             position: absolute;
             right: 0;
             top: 0;
           }
-          header .vsix-settings {
+          .vsix-header .vsix-settings {
             position: absolute;
             right: 30px;
             top: 0;
@@ -1314,33 +1316,33 @@
           .vsix-settings .vsix-menu {
             min-width: min(280px, calc(100vw - 56px));
           }
-          header .vsix-bar {
+          .vsix-header .vsix-bar {
             flex-basis: 100%;
             margin-top: 0.5rem;
           }
-          .vsix-header-top, nav, .vsix-bar {
+          .vsix-header-top, .vsix-nav, .vsix-bar {
             flex-wrap: unset;
           }
-          nav[data-views] button {
+          .vsix-nav[data-views] button {
             gap: 6px;
             padding-left: 10px;
             padding-right: 10px;
           }
-          nav[data-views] .vsix-delete-toggle {
+          .vsix-nav[data-views] .vsix-delete-toggle {
             flex-basis: 28px;
             width: 28px;
             height: 28px;
           }
-          footer form input[type="url"] {
+          .vsix-footer .vsix-install-form input[type="url"] {
             box-sizing: border-box;
           }
-          footer label {
+          .vsix-footer .vsix-remember-label {
             flex-basis: 100%;
           }
           .vsix-info {
             position: static;
           }
-          footer form {
+          .vsix-footer .vsix-install-form {
             position: relative;
           }
           .vsix-links {
@@ -1354,11 +1356,11 @@
             white-space: normal;
             overflow-wrap: anywhere;
           }
-          li {
+          .vsix-list > li {
             flex-wrap: wrap;
           }
-          li.vsix-installed-entry > .vsix-name-row,
-          li.vsix-browse-entry > .vsix-name {
+          .vsix-list > li.vsix-installed-entry > .vsix-name-row,
+          .vsix-list > li.vsix-browse-entry > .vsix-name {
             flex-basis: calc(100% - 44px);
           }
           .vsix-installed-entry > .vsix-removed-toggle,
@@ -1381,7 +1383,7 @@
       </style>
       <dialog aria-label="VSIX themes">
         <main>
-          <header>
+          <header class="vsix-header">
             <div class="vsix-header-top">
               <b class="vsix-title">VSIX Themer</b>
               <details class="vsix-mode vsix-settings" data-settings>
@@ -1429,7 +1431,7 @@
               </button>
             </div>
             <div class="vsix-bar">
-              <nav data-tabs></nav>
+              <nav class="vsix-nav" data-tabs></nav>
               <label class="vsix-search">
                 <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M10.68 11.74a6 6 0 0 1-7.922-8.982 6 6 0 0 1 8.982 7.922l3.04 3.04a.749.749 0 0 1-.326 1.275.749.749 0 0 1-.734-.215ZM11.5 7a4.499 4.499 0 1 0-8.997 0A4.499 4.499 0 0 0 11.5 7Z"/></svg>
                 <input type="search" aria-label="Search installed" placeholder="Search installed">
@@ -1438,20 +1440,20 @@
                 </button>
               </label>
             </div>
-            <nav data-views></nav>
+            <nav class="vsix-nav" data-views></nav>
           </header>
-          <ul></ul>
-          <footer>
+          <ul class="vsix-list"></ul>
+          <footer class="vsix-footer">
             <div class="vsix-bar" data-find hidden>
               <button class="vsix-check-updates" type="button" data-check hidden>Check for updates</button>
               <a class="vsix-browse-link" data-browse target="_blank" rel="noopener"><span>Browse registry</span>${externalLinkIcon}</a>
             </div>
-            <form hidden>
+            <form class="vsix-install-form" hidden>
               <span class="vsix-link-field">
                 <input type="url" required aria-label="Theme link">
                 <button type="button" class="vsix-plain vsix-info" aria-label="Supported links">
                   <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M0 8a8 8 0 1 1 16 0A8 8 0 0 1 0 8Zm8-6.5a6.5 6.5 0 1 0 0 13 6.5 6.5 0 0 0 0-13ZM6.5 7.75A.75.75 0 0 1 7.25 7h1a.75.75 0 0 1 .75.75v2.75h.25a.75.75 0 0 1 0 1.5h-2a.75.75 0 0 1 0-1.5h.25v-2h-.25a.75.75 0 0 1-.75-.75ZM8 6a1 1 0 1 1 0-2 1 1 0 0 1 0 2Z"/></svg>
-                  <span class="vsix-menu vsix-links"><b>Supported sources</b></span>
+                  <span class="vsix-links"><b>Supported sources</b></span>
                 </button>
               </span>
               <button type="submit">Install</button>
@@ -1505,11 +1507,14 @@
     };
     list.addEventListener('mouseleave', () => endPreview(true));
 
-    const choices = (nav, options, current, pick) => nav.replaceChildren(...options.map(([value, text, count, icon]) =>
-      element('button', { type: 'button', ariaPressed: String(value === current), onclick: () => pick(value) },
-        ...(icon == null ? [] : [element('span', { className: 'vsix-choice-icon', innerHTML: icon })]),
-        text,
-        ...(count == null ? [] : [element('span', { className: 'vsix-count', textContent: String(count) })]))));
+    const choices = (nav, options, current, pick, area) => {
+      nav.className = `vsix-nav vsix-area-${area}`;
+      nav.replaceChildren(...options.map(([value, text, count, icon]) =>
+        element('button', { type: 'button', className: `vsix-view vsix-view-${value}`, ariaPressed: String(value === current), onclick: () => pick(value) },
+          ...(icon == null ? [] : [element('span', { className: 'vsix-choice-icon', innerHTML: icon })]),
+          text,
+          ...(count == null ? [] : [element('span', { className: 'vsix-count', textContent: String(count) })]))));
+    };
 
     const row = item => {
       const active = GM_getValue(slot(item)) === item.id;
@@ -1529,7 +1534,7 @@
         element('span', { className: 'vsix-name', textContent: item.label }),
         check);
       const remove = element('button', {
-        type: 'button', className: 'vsix-remove', title: `Remove ${item.label}`,
+        type: 'button', className: 'vsix-icon-action vsix-remove', title: `Remove ${item.label}`,
         ariaLabel: `Remove ${item.label}`, innerHTML: trashIcon,
         onclick: () => {
           if (!confirm(`Remove ${item.label}? Its stored data will be deleted.`)) return;
@@ -1664,7 +1669,7 @@
       try { host = new URL(page).hostname; } catch { /* ignore */ }
       const where = host ? ` on ${host}` : '';
       return element('a', {
-        className: 'vsix-link', href: page, target: '_blank', rel: 'noopener',
+        className: 'vsix-icon-action vsix-link', href: page, target: '_blank', rel: 'noopener',
         title: `Open ${label}${where}`, ariaLabel: `Open ${label}${where}`, innerHTML: externalLinkIcon,
       });
     };
@@ -1775,7 +1780,7 @@
         node.onclick = () => run(node, task);
         return node;
       };
-      const uninstall = control({ className: 'vsix-remove', title: 'Uninstall', ariaLabel: `Uninstall ${label}` }, async () => {
+      const uninstall = control({ className: 'vsix-icon-action vsix-remove', title: 'Uninstall', ariaLabel: `Uninstall ${label}` }, async () => {
         if (!confirm(`Uninstall ${label}?`)) return render();
         removeItems(items);
         apply();
@@ -1815,7 +1820,7 @@
         ...(latest && version && latest !== version
           ? [control({ className: 'vsix-update', textContent: `Update to ${latest}` }, () => install(page, false))]
           : []),
-        ...(local ? [] : [control({ innerHTML: syncIcon, className: 'vsix-remove vsix-reinstall', title: 'Reinstall', ariaLabel: `Reinstall ${label}` }, () => install(link, false))]),
+        ...(local ? [] : [control({ innerHTML: syncIcon, className: 'vsix-icon-action vsix-reinstall', title: 'Reinstall', ariaLabel: `Reinstall ${label}` }, () => install(link, false))]),
         uninstall);
       const subrows = open ? pending.map(item => element('li', { className: 'vsix-subrow' },
         element('span', { className: 'vsix-name', textContent: item.label }),
@@ -1869,7 +1874,9 @@
             ['dark', kindMeta.dark.label, count('dark'), kindMeta.dark.icon],
             ['icon', kindMeta.icons.label, count('icon'), kindMeta.icons.icon],
         ];
-      choices($('[data-views]'), views, finding ? view : tab, value => {
+      const area = finding ? 'library' : 'themes';
+      const currentView = finding ? view : tab;
+      choices($('[data-views]'), views, currentView, value => {
         if (finding) view = value;
         else tab = lastSlot = value;
         if (finding && view === 'available' && (search.value !== browse.queried || (!browse.results.length && !browse.note))) find();
@@ -1877,7 +1884,8 @@
           render();
           fill();
         }
-      });
+      }, area);
+      list.className = `vsix-list vsix-area-${area} vsix-view-${currentView}`;
       list.classList.toggle('vsix-hide-delete', !finding && !themesUI.deleteVisible);
       if (!finding) {
         const deleteToggle = element('button', {
